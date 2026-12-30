@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*.pth
+*.ckpt
+*.bin
+*.npy
+*.npz
+*.png
+*.jpg
+data/
+ckpts/
+upstream/
+*.aux
+*.bbl
+*.blg
+*.log
+*.out
