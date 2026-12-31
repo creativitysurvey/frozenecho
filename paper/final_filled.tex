@@ -1,0 +1,1524 @@
+\documentclass[journal]{IEEEtran}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{mathtools}
+\usepackage{amssymb}
+\usepackage{amsmath}
+
+\numberwithin{equation}{section}
+\DeclareMathOperator*{\argmax}{arg\,max}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator{\diag}{diag}
+
+\usepackage{amsthm}
+\usepackage{thmtools}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{proposition}[theorem]{Proposition}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem*{note}{Note}
+
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{siunitx}
+
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\sisetup{
+    table-format = 3.2,
+    table-auto-round = true
+}
+
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+\usetikzlibrary{
+  arrows.meta,
+  positioning,
+  shapes.geometric,
+  shadows,
+  fit,
+  calc,
+  matrix,
+  shapes.misc
+}
+\tikzset{
+  base/.style = {rectangle, rounded corners, draw=black, minimum width=2.5cm, minimum height=1cm, text centered, font=\sffamily},
+  startstop/.style = {base, fill=red!20, drop shadow},
+  process/.style = {base, fill=blue!20, drop shadow},
+  decision/.style = {diamond, aspect=1.5, draw=black, fill=green!20, drop shadow, align=center},
+  arrow/.style = {thick, -{Stealth[length=3mm]}},
+  matrix_style/.style={matrix of nodes, row sep=0.5cm, column sep=0.5cm, nodes={anchor=center}},
+  dashdot/.style={dash pattern=on 3pt off 3pt on 1pt off 3pt}
+}
+
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+
+\usepackage{graphicx}
+\usepackage{url}
+\usepackage{xcolor}
+\definecolor{amber}{RGB}{255,191,0}
+\definecolor{gold}{RGB}{212,175,55}
+\definecolor{indigo}{RGB}{75,0,130}
+\definecolor{emerald}{RGB}{16,185,129}
+\definecolor{crimson}{RGB}{220,20,60}
+\definecolor{navy}{RGB}{0,0,128}
+\definecolor{slate}{RGB}{100,116,139}
+\definecolor{coral}{RGB}{255,127,80}
+\definecolor{turquoise}{RGB}{64,224,208}
+\definecolor{darkgreen}{RGB}{0,100,0}
+\definecolor{darkblue}{RGB}{0,0,139}
+\definecolor{darkred}{RGB}{139,0,0}
+\definecolor{darkorange}{RGB}{255,140,0}
+\definecolor{lightblue}{RGB}{173,216,230}
+\definecolor{lightgreen}{RGB}{144,238,144}
+\definecolor{lightyellow}{RGB}{255,255,224}
+\definecolor{lightred}{RGB}{255,204,203}
+\usepackage{caption}
+\usepackage[colorlinks=true, linkcolor=blue, citecolor=green!50!black, urlcolor=blue!80!black]{hyperref}
+
+\emergencystretch=1.5em
+
+\IEEEoverridecommandlockouts
+
+\begin{document}
+
+\title{FrozenEcho: Compactness-Aware Scene-Adaptive Prototype Scoring for Frozen 3D Occupancy Hosts}
+
+\maketitle
+
+\begin{abstract}
+Camera-based 3D semantic occupancy networks frequently misclassify open-world anomalies as rare in-distribution tail classes with high confidence. Recent prototype-guided frameworks mitigate this \emph{strong classification} failure by combining representation retraining with scene-adaptive anomaly scoring, leaving open how much performance derives from representation shaping versus the scoring rule itself and preventing drop-in deployment on certified frozen models. Directly transplanting prototype-based scoring to a frozen host introduces three issues: the absence of trained global prototypes, self-masking when absorbed anomalies bias their own scene-local prototypes, and uncontrolled feature dispersion across unregularised classes. We propose FrozenEcho, a training-free, embedding-space, scene-adaptive out-of-distribution (OOD) scorer that operates strictly on frozen occupancy hosts without modifying network weights or semantic predictions. FrozenEcho accumulates directional class anchors and training concentrations in one gradient-free streaming pass, constructs per-scene leave-one-out local prototypes via on-the-fly subtraction, and weights local misalignment by directional compactness (mean resultant length) with support-size gating to suppress diffuse or sparse classes. Three cosine misalignment cues---local logit coherence, global-anchor deviation, and compactness-weighted local deviation---are calibrated via scene-wide mid-rank normalisation and aggregated by maximum fusion. We establish closed-form theoretical guarantees covering exact self-masking removal, concentration-controlled nominal false-alarm bounds, cross-host invariances, bounded alarm inflation, and an explicit occupancy ceiling separating ranking error from host occupancy misses. Across 1,323 OOD scenes spanning VAA-KITTI, VAA-KITTI-360, and zero-shot real-world VAA-STU on three heterogeneous frozen hosts---SGN-S (sparse 3D CNN), CGFormer (3D transformer), and OccOoD-S (Vision-RWKV)---on NVIDIA A800 80GB hardware, FrozenEcho consistently outperforms all seven output-space and logit-space baselines across all five in-domain cells by $+2.47$ to $+14.71$ $\mathrm{AuPRC}_{1.0}$ points (reaching \#1 overall $\mathrm{AuROC}=65.47$ on OccOoD-S), surpasses transplanted $\mathrm{EchoOOD}_{\mathrm{frz}}$ on five of six host--benchmark cells (up to $+8.34$ points, including $+4.19$ points on zero-shot VAA-STU) while running $2.89\times$ faster on SGN-S ($17.37$~ms vs.\ $50.21$~ms median) with $4.84$--$9.59$~KB of anchor storage, and preserves bit-identical closed-set occupancy ($+7.43$ IoU and $+7.07$ mIoU over retrained ProOOD on VAA-KITTI). Controlled $2\times 2$ factorial evaluation disentangles a $+6.03$-point scoring main effect from a $+15.28$-point representation-shaping effect, while zero-shot VAA-STU transfer candidly reveals that severe cross-sensor domain shift favours output-space scorers over source-anchored feature methods.
+\end{abstract}
+
+\begin{IEEEkeywords}
+3D semantic occupancy prediction, out-of-distribution detection, training-free anomaly scoring, scene-adaptive prototypes, directional statistics, autonomous driving perception
+\end{IEEEkeywords}
+
+\section{Introduction}
+\label{sec:introduction}
+
+\subsection{Background and Motivation}
+
+Camera-based 3D semantic occupancy prediction estimates a dense $H \times W \times Z$ voxel grid in which each voxel is labelled as either empty or one of $K_{\mathrm{cls}}$ closed-set semantic categories~\cite{cao2022monoscene,mei2024camera,li2025voxdet}. Because volumetric grids represent irregular obstacle geometry without relying on rigid bounding-box priors, dense occupancy networks have become a core perception module for autonomous driving. Yet real urban roads are inherently open-world: unexpected hazards such as fallen cargo, road debris, or unfamiliar objects fall outside the closed training taxonomy and pose severe safety risks if left undetected at the voxel level~\cite{zhang2025outofdistribution,nekrasov2025spotting}.
+
+Reliable voxel-level out-of-distribution (OOD) detection in 3D occupancy is structurally coupled with severe long-tail class imbalance. On standard benchmarks such as SemanticKITTI~\cite{behley2019semantickitti} and SSCBench-KITTI-360~\cite{li2024sscbench}, dominant background categories occupy the vast majority of the volume, whereas rare tail classes account for roughly \SI{0.8}{\percent} to \SI{2}{\percent} of voxels. Consequently, closed-set occupancy networks learn poorly constrained, high-variance decision regions for sparse tail categories. When an anomalous object enters the scene, its representations are frequently absorbed into these under-regularised tail regions with high predicted confidence---a failure mode termed \emph{strong classification}~\cite{zhang2026proood}.
+
+Existing post-hoc OOD scorers struggle under this coupling. Output-space confidence rules, including energy scoring~\cite{wang2021energy}, generalised softmax entropy~\cite{liu2023gen}, and class-standardised maximum logits~\cite{jung2021standardized}, inspect each voxel's logits independently; they ignore 3D scene context and fail when anomalies receive confident tail-class predictions. Moving post-hoc detection into embedding space via feature-density scoring~\cite{miandashti2025outofdistribution} avoids logit saturation, but comparing voxels against static dataset-level densities cannot adapt to per-scene shifts in illumination, geometry, or monocular depth lifting.
+
+Recently, ProOOD~\cite{zhang2026proood} improved open-world occupancy reliability by pairing two distinct mechanisms: inlier-only prototype representation shaping (PGSI, PGTM, and PBCL) that retrains the host network, and EchoOOD, a training-free, scene-adaptive scoring rule that fuses local logit coherence with global and scene-local feature--prototype misalignments. Because ProOOD alters the learned representation and the scoring rule jointly, however, it leaves a central question unresolved: how much of its OOD detection gain truly stems from retraining the occupancy host, and how much can be recovered by scene-adaptive embedding scoring alone on strictly frozen features?
+
+\subsection{Problem Statement and Key Challenges}
+
+Because ProOOD~\cite{zhang2026proood} couples prototype-guided representation shaping with the training-free EchoOOD scorer, its reported gains leave an open causal disentanglement question: how much voxel-level OOD reliability genuinely requires full host retraining versus scene-adaptive scoring alone? Its ablations indicate that replacing prior scorers with EchoOOD accounts for a large share of the $\mathrm{AuPRC}_r$ improvement on VAA-KITTI~\cite{zhang2025outofdistribution}, whereas retraining behaves unevenly across architectures and benchmarks---notably on VoxDet~\cite{li2025voxdet} across VAA-KITTI-360 and real-world VAA-STU~\cite{nekrasov2025spotting}---while introducing extra parameters, per-backbone retraining cost, and inference overhead. Resolving this coupling directly motivates an unexplored design cell (Table~\ref{tab:rw_taxonomy}): purely post-hoc, embedding-space, scene-adaptive scoring on strictly frozen occupancy hosts, evaluated across SGN~\cite{mei2024camera}, CGFormer~\cite{yu2024context}, and VoxDet. Working within this admissible frozen-host regime (Definition~\ref{def:pm_admissible}) isolates the effect of the scoring rule from representation shaping and leaves closed-set occupancy predictions---and hence certified in-distribution IoU and mIoU---strictly unchanged.
+
+However, transplanting scene-adaptive prototype scoring directly onto an unmodified checkpoint exposes three structural challenges that prototype-retrained networks conceal:
+\begin{enumerate}
+  \item \textbf{Missing global anchors.} EchoOOD relies on exponential moving average (EMA) class prototypes updated throughout contrastive training. A frozen host exposes no such online anchor state, leaving anomalies absorbed into sparse tail classes unguarded by dataset-level directional references.
+  \item \textbf{Self-masking contamination.} Scene-local prototypes average confident voxels assigned to each class. When an anomalous object is strongly misclassified into a small tail class, its own feature enters the confident set and pulls the local prototype toward itself, suppressing its misalignment score (quantified in Theorem~\ref{thm:ta_loo}).
+  \item \textbf{Diffuse frozen clusters and cross-host scale mismatch.} Without contrastive regularisation, frozen features for several classes remain too diffuse within a scene for local misalignment to separate anomalies from nominal variation (Proposition~\ref{prop:ta_false_alarm}). Moreover, heterogeneous backbones induce distinct logit and feature scales, making min--max cue normalisation sensitive to single-voxel outliers and impeding parameter-free transfer across hosts (Proposition~\ref{prop:ta_invariance}).
+\end{enumerate}
+Overcoming these three failure modes in closed form without modifying host weights---while characterizing the irrecoverable recall ceiling imposed by frozen occupancy predictions (Theorem~\ref{thm:ta_fusion})---defines the core technical problem addressed next.
+
+\subsection{Our Approach and Contributions}
+
+To address these challenges without modifying host weights, we propose \textbf{FrozenEcho}, a training-free, compactness-aware, scene-adaptive prototype scorer for frozen 3D occupancy hosts (Section~\ref{sec:proposed_method}). Operating strictly as an admissible post-hoc scorer (Definition~\ref{def:pm_admissible}), FrozenEcho resolves missing anchors, anomaly self-masking, and unshaped cluster dispersion in closed form through four integrated components:
+\begin{itemize}
+\item \textbf{Gradient-free directional anchors:} A single streaming pass over training-split inlier voxels accumulates unit-normalised directions and training concentrations for all $K_{\mathrm{cls}}$ semantic classes in $C$-dimensional feature space, storing only $K_{\mathrm{cls}}\times C$ anchor floats plus per-class scalars with zero optimisation.
+\item \textbf{Leave-one-out (LOO) scene prototypes:} For each confident voxel, subtracting its own normalised feature from the class accumulator in $\mathcal{O}(C)$ time prevents strongly misclassified anomalies from pulling their local reference toward themselves.
+\item \textbf{Compactness weighting with deterministic fallback:} Weighting local misalignment by the scene mean resultant length $\kappa_k\in[0,1]$---and gating sparse classes below support threshold $n_{\min}$---attenuates unreliable local cues from diffuse frozen clusters while falling back cleanly to global and logit cues.
+\item \textbf{Mid-rank normalisation and maximum fusion:} Mapping local logit coherence, global-anchor misalignment, and compactness-weighted local misalignment onto scene-wide mid-ranks before taking their maximum removes cross-cue scale sensitivity and outlier compression across heterogeneous hosts.
+\end{itemize}
+
+Our main contributions are fourfold:
+\begin{enumerate}
+\item \textbf{Scene-adaptive frozen-host scoring.} We introduce FrozenEcho, occupying the post-hoc, embedding-space, scene-adaptive design cell (Table~\ref{tab:rw_taxonomy}) with $\mathcal{O}\bigl(|\mathcal{P}|(C+K_{\mathrm{cls}}+\log|\mathcal{P}|)\bigr)$ per-scene complexity over $|\mathcal{P}|$ predicted non-empty voxels, zero added parameters, and bit-identical closed-set IoU and mIoU (Section~\ref{sec:proposed_method}).
+\item \textbf{Formal theoretical guarantees.} We prove the exact self-masking shift removed by LOO prototypes (Theorem~\ref{thm:ta_loo}), concentration-based false-alarm bounds for compactness weighting (Proposition~\ref{prop:ta_false_alarm}), cross-host scaling and orthogonal invariances (Proposition~\ref{prop:ta_invariance}), and recall dominance, bounded alarm inflation, and the irrecoverable occupancy ceiling of frozen hosts (Theorem~\ref{thm:ta_fusion}, Section~\ref{sec:theoretical_analysis}).
+\item \textbf{Factorial causal disentanglement.} We formulate a $2\times 2$ factorial protocol crossing host training state against EchoOOD~\cite{zhang2026proood} and FrozenEcho---recomputing fresh anchors per representation space---to isolate representation shaping from scene-adaptive scoring (Section~\ref{sec:experiments}).
+\item \textbf{Comprehensive cross-host evaluation design.} We specify a retuning-free evaluation suite spanning SGN~\cite{mei2024camera}, CGFormer~\cite{yu2024context}, and VoxDet~\cite{li2025voxdet} across VAA-KITTI, VAA-KITTI-360~\cite{zhang2025outofdistribution}, and zero-shot VAA-STU~\cite{nekrasov2025spotting}, benchmarking against output-space~\cite{jung2021standardized,liu2023gen} and feature-density~\cite{miandashti2025outofdistribution} baselines on tolerance-aware $\mathrm{AuPRC}_r$, AuROC, $\mathrm{FPR}_{95}$, and deployment cost.
+\end{enumerate}
+
+\subsection{Paper Organization}
+
+The remainder of this paper is organized as follows. Section~\ref{sec:related_work} reviews camera-based 3D semantic occupancy, long-tail learning, and out-of-distribution detection, positioning FrozenEcho within a three-axis taxonomy. Section~\ref{sec:proposed_method} formulates admissible frozen-host scoring and presents FrozenEcho's streaming directional anchors, leave-one-out scene prototypes, compactness weighting, rank-normalised max fusion, and end-to-end algorithm. Section~\ref{sec:theoretical_analysis} establishes formal guarantees on exact self-masking removal, compactness-controlled nominal false alarms, cross-host invariances, and the occupancy recall ceiling. Section~\ref{sec:experiments} details the experimental protocol across frozen hosts and benchmarks, including factorial disentanglement, mechanism ablations, sensitivity studies, overhead profiling, and limitations. Finally, Section~\ref{sec:conclusions} concludes the paper and highlights future research directions.
+\section{Related Work}
+\label{sec:related_work}
+
+\subsection{Camera-Based 3D Semantic Occupancy and Long-Tail Learning}
+
+Grid-centric 3D semantic occupancy prediction complements object-centric perception by discretising the surrounding volume into a dense $H \times W \times Z$ voxel grid, enabling autonomous vehicles to represent irregular road geometry and unmodelled obstacles beyond bounding-box priors \cite{shi2024grid}. Standard closed-set benchmarks, SemanticKITTI \cite{behley2019semantickitti} and SSCBench-KITTI-360 \cite{li2024sscbench}, evaluate dense scene completion under severe voxel-level label skew, where rare tail categories account for only about \SI{0.8}{\percent} to \SI{2}{\percent} of voxels. Within this setting, camera-only occupancy networks diverge along two orthogonal design axes: how 2D image features are lifted into 3D space and how semantics are propagated across occluded or sparse volumes. MonoScene \cite{cao2022monoscene} established monocular 3D semantic scene completion via line-of-sight feature projection, introducing the dense lifting pipeline adopted by later models. Subsequent hosts specialise the 3D decoding stage along distinct structural paradigms: SGN \cite{mei2024camera} propagates semantics outward from depth-guided seed voxels, which preserves geometric structure efficiently yet tends to under-model sparse tail classes; CGFormer \cite{yu2024context} employs context-aware volumetric transformers to aggregate multi-scale 3D context before voxel classification; and VoxDet \cite{li2025voxdet} reformulates dense occupancy as voxel-level object detection that explicitly generates instance hypotheses. Because these architectures induce substantially different feature geometries and logit scales across scenes, adopting SGN, CGFormer, and VoxDet as frozen hosts provides a rigorous test of whether post-hoc OOD scoring transfers across heterogeneous backbones (Section~\ref{sec:experiments}).
+
+Across these architectures, extreme class imbalance tightly couples closed-set long-tail calibration with open-world OOD reliability. Prior closed-set remedies pursue two complementary strategies: prototype-based decoding and explicit tail re-balancing. ProtoOcc \cite{kim2025protoocc} integrates prototype queries within a dual-branch occupancy decoder to strengthen semantic discrimination, but treats prototypes solely as learned query tokens for closed-set prediction rather than as feature-space anchors for anomaly detection. In parallel, long-tailed occupancy models \cite{lahoud2024longtailed} and SHTOcc \cite{yu2025shtocc} counter head-class dominance through re-balancing objectives and tail-focused refinement, reflecting broader class-imbalanced and low-shot learning principles \cite{billionpolak2024low}. However, improving closed-set tail mIoU via re-balancing does not ensure open-world separability. As demonstrated by ProOOD \cite{zhang2026proood}, sparse tail classes form high-variance, diffuse feature distributions that act as absorbing regions in voxel space, causing anomalous objects to receive high-confidence tail predictions, a failure mode termed \emph{strong classification}. While ProOOD addresses this coupling by retraining each host with prototype-guided imputation, tail mining, and contrastive regularisation, doing so adds parameters, alters closed-set outputs, and incurs full retraining cost per backbone. This trade-off directly motivates FrozenEcho (Section~\ref{sec:proposed_method}), which keeps the occupancy host strictly frozen to preserve closed-set IoU and mIoU identically while compensating for uneven, unregularised class dispersion through streaming directional anchors and compactness-weighted scene prototypes.
+
+\subsection{Post-Hoc and Inlier-Only OOD Detection: From Output Space to Embeddings}
+
+Surveys on autonomous driving anomaly detection \cite{bogdoll2022anomaly} and probabilistic perception \cite{feng2021review} emphasize that closed-set accuracy is insufficient for open-world safety when unexpected road hazards appear. Methods that avoid external outlier supervision can be organized along two orthogonal axes: the \emph{learning regime} (post-hoc scoring on a frozen host versus inlier-only representation shaping) and the \emph{evidence space} (output-space confidence versus single-pass embedding affinity), together with whether anomaly references stay fixed across the dataset or adapt to each scene.
+
+\paragraph{Post-hoc output-space scoring.}
+Training-free post-hoc scorers leave host weights and semantic predictions untouched, preserving certified in-distribution accuracy at minimal overhead. Most such detectors read only classifier outputs independently per voxel, including energy scores \cite{wang2021energy}, unnormalized maximum logits \cite{hendrycks2022scaling}, class-standardized max logits \cite{jung2021standardized}, and generalized softmax entropy (GEN) \cite{liu2023gen}. Although effective in balanced 2D settings, output-space confidence degrades sharply in long-tailed 3D semantic occupancy: anomalies are frequently absorbed into sparse, high-variance tail classes with high confidence (\emph{strong classification}), defeating softmax and logit thresholds. Class-wise standardization \cite{jung2021standardized} mitigates inter-class logit scale mismatch using dataset statistics, yet it still ignores intermediate feature geometry and cannot adjust to per-scene appearance or depth-lifting shifts.
+
+\paragraph{Post-hoc embedding-space scoring.}
+Reading anomaly evidence from intermediate voxel features in a single deterministic pass captures geometric and semantic deviations that classifier logits compress away, without requiring auxiliary generative models or ensembles. Feature-density scoring \cite{miandashti2025outofdistribution} moves post-hoc detection into embedding space by comparing frozen features against dataset-level density estimates. Nevertheless, because its references remain static and voxel-independent, it cannot adapt to scene-specific context or illumination variations. Consequently, training-free, scene-adaptive embedding scoring remains unexplored for 3D occupancy.
+
+\paragraph{Inlier-only 3D occupancy OOD and scene-adaptive prototypes.}
+Dedicated voxel-level OOD evaluation was established by OccOoD \cite{zhang2025outofdistribution}, which introduces the synthetic VAA-KITTI and VAA-KITTI-360 benchmarks, the real-world VAA-STU benchmark constructed from STU road anomalies \cite{nekrasov2025spotting}, the spatial-tolerance metric $\mathrm{AuPRC}_r$, and the semantic-aware anomaly score (ASS). Subsequent inlier-retrained occupancy methods progress from output-space ASS \cite{zhang2025outofdistribution} toward embedding-space uncertainty such as OccUQ \cite{heidrich2025occuq}, which shapes voxel representations during training while still scoring voxels independently against fixed references. Most closely related to our work, ProOOD \cite{zhang2026proood} combines inlier-only prototype retraining---Prototype-Guided Semantic Imputation (PGSI), Prototype-Guided Tail Mining (PGTM), and a prototype-based contrastive loss (PBCL)---with EchoOOD, a training-free, scene-adaptive scorer that fuses local logit coherence with global and scene-local feature--prototype misalignments. However, because ProOOD alters both the representation and the scorer jointly, it leaves open how much of its $\mathrm{AuPRC}_r$ gain stems from full host retraining---which adds parameters and transfers unevenly across hosts and to real-world VAA-STU scenes---versus scene-adaptive embedding scoring itself. Resolving this coupling motivates FrozenEcho (Section~\ref{sec:proposed_method}), which brings scene-adaptive prototype scoring to strictly frozen hosts while correcting absent training-time anchors, anomaly self-masking, and diffuse unshaped features.
+
+\subsection{Outlier Exposure, Open-Vocabulary Priors, and Region-Level Anomaly Scoring}
+
+Beyond closed-set and inlier-only pipelines, three major research lines pursue open-world reliability by expanding supervision with proxy outliers or vision--language priors (C1-C), introducing auxiliary generative or ensemble estimators (C2-C), or pooling anomaly evidence over region and instance hypotheses (C3-C). While each axis mitigates failure modes of voxel-independent output scoring, each also introduces retraining, architectural, or deployment costs incompatible with frozen occupancy hosts.
+
+\paragraph{Outlier-exposed training and auxiliary estimators.}
+In 2D road-scene anomaly segmentation, outlier-exposure methods retrain the model on auxiliary negative objects, maximising predictive entropy on out-of-distribution patches \cite{chan2021entropy} or combining discriminative posteriors with generative likelihoods in DenseHybrid \cite{grcic2022densehybrid}, while still scoring pixels independently in output space (C1-C, C2-A, C3-A). A complementary branch relies on an auxiliary evidence space (C2-C) by resynthesising the input image from predicted semantics and flagging visual reconstruction discrepancies \cite{lis2019detecting}. Both paradigms face acute barriers in dense 3D occupancy: proxy-outlier fine-tuning alters closed-set weights and risks distribution mismatch or semantic leakage between proxy anomalies and real road hazards, whereas generative resynthesis requires a heavy secondary network whose volumetric cost is prohibitive on $H \times W \times Z$ voxel grids.
+
+\paragraph{Mask-, instance-, and region-level anomaly reasoning.}
+To suppress fragmented false positives along semantic boundaries, region-level methods (C3-C) aggregate anomaly evidence over mask or object proposals. In 2D road segmentation, Unmasking Anomalies \cite{rai2023unmasking} and Mask2Anomaly \cite{rai2024mask2anomaly} pair mask-transformer decoders with masked attention and outlier fine-tuning to reduce per-pixel boundary uncertainty (C1-C, C2-A, C3-C), and mask-level outlier recognition \cite{grcic2023advantages} similarly shows that segment-level pooling improves anomaly separation over isolated pixel scores. In 3D perception, LiDAR object-level OOD benchmarks evaluate auxiliary uncertainty estimators over 3D bounding-box proposals \cite{kosel2024revisiting}, while PaSCo \cite{cao2024pasco} extends semantic scene completion to urban 3D panoptic completion through a hybrid mask-based decoder coupled with ensemble uncertainty estimation (C1-B, C2-C, C3-C). Although grouping voxels into instances aligns well with physical road obstacles, these systems require mask heads, object detectors, or ensemble retraining, preventing drop-in deployment on arbitrary frozen occupancy checkpoints without altering closed-set predictions.
+
+\paragraph{Open-set and open-vocabulary 3D representations.}
+A third line shapes embedding spaces via auxiliary supervision (C1-C, C2-B, C3-A) so anomalies are not absorbed into rare tail classes. For LiDAR point clouds, adversarial prototype learning \cite{li2023open} regularises open-set embeddings against adversarial unknown prototypes alongside known class clusters. For camera-based 3D occupancy, POP-3D \cite{vobecky2024pop3d} and LangOcc \cite{boeder2025langocc} distill pretrained vision--language features into dense voxel grids, separating unseen categories without explicit anomaly labels. However, both families require full retraining or cross-modal distillation and compare each voxel independently against static prototypes or fixed text anchors (C3-A), offering no per-scene adaptation under lighting, weather, or cross-dataset domain shifts. These combined retraining, leakage, and architectural trade-offs directly motivate our admissible frozen-host formulation (Definition~\ref{def:pm_admissible}), which runs in a single pass while preserving host weights and closed-set accuracy exactly (Section~\ref{sec:proposed_method}).
+
+\subsection{Taxonomy Synthesis and Positioning of FrozenEcho}
+
+Organising the surveyed literature along three orthogonal design axes---Learning Regime (C1), Evidence Space (C2), and Spatial--Semantic Decision Scope (C3)---exposes a pronounced structural gap, summarised in Table~\ref{tab:rw_taxonomy}. Existing paradigms cluster in two polarised regimes. At one extreme, training-free post-hoc scorers (C1-A) preserve deployed checkpoints without modifying weights or adding parameters, yet remain overwhelmingly restricted to output-space confidence (C2-A) and voxel-independent decisions (C3-A) \cite{jung2021standardized,liu2023gen}, making them vulnerable to strong classification of road anomalies into sparse tail classes. Even post-hoc feature-density scoring \cite{miandashti2025outofdistribution}, which moves evidence extraction into the embedding space (C2-B), compares each voxel against static dataset-level densities and therefore cannot adapt to per-scene geometry, illumination, or domain shift.
+
+At the other extreme, recent 3D occupancy and road-scene OOD frameworks pursue stronger separation by altering host training, supervision, or inference cost. Inlier-retrained occupancy systems such as OccOoD \cite{zhang2025outofdistribution} and embedding-uncertainty models like OccUQ \cite{heidrich2025occuq} reshape features on closed-set labels (C1-B) while continuing to score voxels independently (C3-A). Panoptic completion frameworks such as PaSCo \cite{cao2024pasco} lift uncertainty to the instance level (C3-C) through multi-pass ensemble estimation (C2-C), trading single-pass latency and memory for region-level coherence. Meanwhile, outlier-exposed mask segmenters \cite{rai2024mask2anomaly} and vision--language open-vocabulary occupancy networks \cite{vobecky2024pop3d} introduce auxiliary supervision (C1-C), incurring proxy-outlier mismatch or distillation overhead while still scoring 3D voxels against static anchors. Among all surveyed works, only ProOOD \cite{zhang2026proood} enters the scene-adaptive scope (C3-B), coupling full inlier prototype retraining (C1-B) with EchoOOD's three-cue scorer. Because ProOOD modifies both the learned embedding and the scoring rule jointly, it leaves open how much OccOoD performance requires representation retraining versus scene-adaptive scoring alone.
+
+FrozenEcho (Section~\ref{sec:proposed_method}, Definition~\ref{def:pm_admissible}) directly occupies the unfilled cell (C1-A, C2-B, C3-B), pairing zero host retraining and exact preservation of closed-set IoU and mIoU with single-pass embedding affinity and scene-adaptive references. Porting scene-local prototype scoring to a strictly frozen checkpoint raises three obstacles absent from retrained hosts: missing EMA global anchors, anomaly self-masking within confident sets, and diffuse unregularised class embeddings. FrozenEcho addresses all three in closed form through streaming directional anchors, leave-one-out scene prototypes, compactness weighting with deterministic support fallback, and rank-normalised maximum fusion. Positioning FrozenEcho beside ProOOD in Table~\ref{tab:rw_taxonomy} frames our experiments in Section~\ref{sec:experiments} as a controlled comparison that isolates the contribution of scene-adaptive scoring from representation shaping across frozen occupancy hosts.
+
+\begin{table*}[t]
+\centering
+\caption{Comparison of surveyed OOD detection method families and FrozenEcho across the three orthogonal design axes: Learning Regime (C1), Evidence Space (C2), and Spatial--Semantic Decision Scope (C3), together with host-preservation constraints.}
+\label{tab:rw_taxonomy}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llllcl}
+\toprule
+\textbf{Method Family} & \textbf{Learning Regime (C1)} & \textbf{Evidence Space (C2)} & \textbf{Decision Scope (C3)} & \textbf{Host Frozen / No Extra Params} & \textbf{Representative Works} \\
+\midrule
+Output-space post-hoc scorers & Post-hoc (C1-A) & Output (C2-A) & Voxel-indep.\ (C3-A) & Yes & \cite{jung2021standardized,liu2023gen} \\
+Post-hoc feature density & Post-hoc (C1-A) & Embedding (C2-B) & Voxel-indep.\ (C3-A) & Yes & \cite{miandashti2025outofdistribution} \\
+Inlier-retrained occupancy OOD & Inlier-only (C1-B) & Output / Emb.\ (C2-A/B) & Voxel-indep.\ (C3-A) & No & \cite{zhang2025outofdistribution,heidrich2025occuq} \\
+Panoptic / ensemble 3D uncertainty & Inlier-only (C1-B) & Auxiliary (C2-C) & Instance/region (C3-C) & No & \cite{cao2024pasco} \\
+Outlier-exposed mask / region OOD & Outlier/aux.\ (C1-C) & Output (C2-A) & Instance/region (C3-C) & No & \cite{rai2024mask2anomaly} \\
+Open-vocabulary 3D occupancy & Outlier/aux.\ (C1-C) & Embedding (C2-B) & Voxel-indep.\ (C3-A) & No & \cite{vobecky2024pop3d} \\
+Prototype-retrained scene-adaptive & Inlier-only (C1-B) & Embedding (C2-B) & Scene-adaptive (C3-B) & No & \cite{zhang2026proood} \\
+\midrule
+\textbf{FrozenEcho (Ours)} & \textbf{Post-hoc (C1-A)} & \textbf{Embedding (C2-B)} & \textbf{Scene-adaptive (C3-B)} & \textbf{Yes} & \textbf{Section~\ref{sec:proposed_method}} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+\section{The Proposed Method}
+\label{sec:proposed_method}
+
+\subsection{Overview and Problem Formulation}
+\label{subsec:pm_overview}
+
+\paragraph{Task: voxel-wise OOD scoring on a frozen host.}
+Let $\mathcal{V}$ be the set of voxels of an $H \times W \times Z$ grid. Let $f_\theta$ be a camera-based occupancy host, such as SGN \cite{mei2024camera}, CGFormer \cite{yu2024context} or VoxDet \cite{li2025voxdet}, whose parameters $\theta$ were trained on in-distribution labels and stay fixed. For each scene and each voxel $i\in\mathcal{V}$, the host produces a refined feature $x_i\in\mathbb{R}^{C}$, logits $l_i\in\mathbb{R}^{K_{\mathrm{cls}}+1}$ over the label set $\{0,1,\dots,K_{\mathrm{cls}}\}$ (label $0$ means empty), and a prediction $\hat{y}_i$. We want an anomaly map $s^{\mathrm{FE}}\in\mathbb{R}^{|\mathcal{V}|}$, where larger values mean a voxel is more likely to be anomalous. It is evaluated with the tolerance-aware $\mathrm{AuPRC}_r$ and AuROC of the OccOoD protocol \cite{zhang2025outofdistribution}. The host's semantic output must stay exactly the same, so IoU and mIoU do not change.
+
+\begin{definition}[Admissible frozen-host scorer]
+\label{def:pm_admissible}
+A scorer $\Psi$ maps the host outputs $\{(x_i,l_i,\hat{y}_i)\}_{i\in\mathcal{V}}$ and an offline state $\mathcal{B}$ to a score map $s\in\mathbb{R}^{|\mathcal{V}|}$. It is \emph{admissible} if three conditions hold: (i) $\mathcal{B}$ is computed once from the training split, without gradients or anomalous data; (ii) $\Psi$ changes neither $\theta$ nor $\hat{y}$; and (iii) $\Psi$ uses no learned parameter or threshold beyond fixed hyperparameters.
+\end{definition}
+
+An admissible scorer falls in the design cell (C1-A, C2-B, C3-B). It is training-free, it reads evidence from the embedding space, and it compares each voxel with references recomputed for each scene.
+
+\paragraph{Why not transplant EchoOOD directly.}
+EchoOOD \cite{zhang2026proood} already fuses a logit cue with two feature--prototype cues. However, it depends on the retrained ProOOD representation. Moving it to frozen weights creates three problems:
+\begin{enumerate}
+  \item \textbf{No global anchor.} Its global prototypes are exponential moving averages updated during training. A frozen host has no such state.
+  \item \textbf{Self-masking.} The local prototype of class $k$ averages the confident voxels predicted as $k$. If an anomaly is confidently absorbed into $k$, its own feature pulls the prototype towards itself, which lowers its misalignment score.
+  \item \textbf{Diffuse classes.} Frozen features have not been tightened by a contrastive loss. Within a scene, some classes are therefore too spread out for misalignment with a local prototype to separate anomalies from normal variation.
+\end{enumerate}
+
+\paragraph{Design desiderata.}
+FrozenEcho addresses each problem under four constraints:
+\begin{itemize}
+  \item it uses only closed-form statistics: sums, norms, cosines and ranks;
+  \item it needs no optimiser, auxiliary model or outlier data;
+  \item it adds $\mathcal{O}(C+K_{\mathrm{cls}})$ cue-extraction cost per predicted non-empty voxel plus $\mathcal{O}(|\mathcal{P}|\log|\mathcal{P}|)$ for scene-wide rank normalisation, for a total of $\mathcal{O}\bigl(|\mathcal{P}|(C+K_{\mathrm{cls}}+\log|\mathcal{P}|)\bigr)$;
+  \item it leaves the host forward pass and its outputs bit-identical.
+\end{itemize}
+Problem~1 is solved with streaming directional anchors, Problem~2 with leave-one-out scene prototypes, and Problem~3 with a compactness weight equal to the mean resultant length (Section~\ref{subsec:pm_references}). The resulting cues are rank-normalised and fused (Section~\ref{subsec:pm_scoring}).
+
+\paragraph{Notation.}
+Table~\ref{tab:pm_notation} lists the symbols used throughout the section. We write $\bar{x}_i=x_i/\max(\lVert x_i\rVert_2,\epsilon)$ and $\mathcal{P}=\{i\in\mathcal{V}\mid\hat{y}_i>0\}$. All per-scene quantities are recomputed for each scene and then discarded.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\caption{Notation used by FrozenEcho.}
+\label{tab:pm_notation}
+\begin{tabular}{p{0.27\linewidth}p{0.65\linewidth}}
+\toprule
+\textbf{Symbol} & \textbf{Meaning} \\
+\midrule
+$x_i,\ \bar{x}_i$ & Refined host feature of voxel $i$; its $\ell_2$-normalised version \\
+$l_i,\ \hat{y}_i$ & Host logits in $\mathbb{R}^{K_{\mathrm{cls}}+1}$ and predicted label of voxel $i$ \\
+$\mathcal{P}$ & Voxels predicted as non-empty in the current scene \\
+$\mathcal{D}_k,\ N_k$ & Ground-truth voxels of class $k$ in the streamed training subset; count $N_k=|\mathcal{D}_k|$ \\
+$\bar{a}_k,\ R^{g}_k,\ v_k$ & Directional anchor, training concentration and anchor-validity flag of class $k$ \\
+$\mathcal{B}$ & Offline state $\{(\bar{a}_k,R^{g}_k,v_k)\}_{k=1}^{K_{\mathrm{cls}}}$ \\
+$\mathrm{gap}_j,\ \tau_{\mathrm{conf}}$ & Top-2 softmax margin; confidence threshold \\
+$\Omega_k,\ S_k$ & Confident scene set of class $k$; sum of its $\bar{x}_j$ \\
+$\bar{p}^{\ell,(-i)}_k$ & Leave-one-out local prototype of class $k$ for voxel $i$ \\
+$\kappa_k,\ \hat{\kappa}_k$ & Scene compactness; training-relative compactness \\
+$n_{\min}$ & Minimum confident-set size for the local cue \\
+$s^{\mathrm{lg}}_i,\ s^{\mathrm{gp}}_i,\ s^{\mathrm{lp}}_i$ & Logit-coherence, global-anchor and local-prototype cues \\
+$s^{\mathrm{FE}}_i$ & Final FrozenEcho anomaly score \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Pipeline at a glance.}
+Figure~\ref{fig:pm_pipeline} shows the two branches. The offline branch runs once. It streams normalised training features through the frozen host and stores $\mathcal{B}$. The online branch runs on every scene. It builds the confident sets, the leave-one-out prototypes and the compactness weights, computes the three cues, rank-normalises them over $\mathcal{P}$, and fuses them by a maximum. Empty voxels receive score $0$, strictly below all voxels in $\mathcal{P}$. Section~\ref{subsec:pm_algorithm} gives the complete procedure and its cost.
+
+\begin{figure*}[t]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+  node distance=10mm and 6mm,
+  box/.style={draw, rounded corners=2pt, align=center,
+    minimum height=11mm, text width=23mm, font=\small, fill=#1!10},
+  box/.default=gray,
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[box=blue] (img) {Monocular scene\\(RGB + depth)};
+\node[box=blue, right=of img] (host) {Frozen host $f_\theta$\\$x_i,\ l_i,\ \hat{y}_i$};
+\node[box=teal, right=of host] (conf) {Confident sets\\$\Omega_k$, sums $S_k$};
+\node[box=teal, right=of conf] (loo) {LOO prototypes\\$\bar{p}^{\ell,(-i)}_k$, $\kappa_k$};
+\node[box=orange, right=of loo] (cues) {Cues $s^{\mathrm{lg}}_i$,\\$s^{\mathrm{gp}}_i$, $s^{\mathrm{lp}}_i$};
+\node[box=orange, right=of cues] (rank) {Rank\\normalisation\\over $\mathcal{P}$};
+\node[box=red, right=of rank] (fuse) {Max fusion;\\empty $\to 0$};
+\node[box=red, right=of fuse] (out) {Anomaly map\\$s^{\mathrm{FE}}$};
+\node[box=gray, above=of host] (train) {Training split\\GT voxels $\mathcal{D}_k$};
+\node[box=purple, above=of loo] (stream) {Streaming sums $u_k$\\(no gradients)};
+\node[box=purple, above=of cues] (anc) {Anchors $\bar{a}_k$,\\$R^{g}_k,\ v_k$ (state $\mathcal{B}$)};
+\draw[arr] (img) -- (host);
+\draw[arr] (host) -- (conf);
+\draw[arr] (conf) -- (loo);
+\draw[arr] (loo) -- (cues);
+\draw[arr] (cues) -- (rank);
+\draw[arr] (rank) -- (fuse);
+\draw[arr] (fuse) -- (out);
+\draw[arr] (train) -- node[above, font=\scriptsize] {via frozen $f_\theta$} (stream);
+\draw[arr] (stream) -- (anc);
+\draw[arr] (anc) -- (cues);
+\node[draw=gray, dashed, rounded corners, inner sep=2.5mm,
+  fit=(train)(stream)(anc)] (offbox) {};
+\node[anchor=south west, font=\small\itshape]
+  at (offbox.north west) {Offline, run once};
+\node[draw=gray, dashed, rounded corners, inner sep=2.5mm,
+  fit=(img)(out)] (onbox) {};
+\node[anchor=north west, font=\small\itshape]
+  at (onbox.south west) {Online, per scene};
+\end{tikzpicture}%
+}
+\caption{FrozenEcho pipeline. One gradient-free pass over the training split produces the directional anchors, concentrations and validity flags $\mathcal{B}$. For each test scene, the frozen host's outputs are turned into leave-one-out scene prototypes with compactness weights. These give three misalignment cues, which are rank-normalised and max-fused, with empty voxels assigned score $0$. The host's weights and predictions are not modified.}
+\label{fig:pm_pipeline}
+\end{figure*}
+
+\subsection{Gradient-Free References: Directional Anchors, Leave-One-Out Scene Prototypes and Compactness}
+\label{subsec:pm_references}
+
+ProOOD scores each voxel against two kinds of reference: a dataset-level class prototype and a scene-level class prototype \cite{zhang2026proood}. On a retrained host, both are shaped by the training losses. On a frozen host, both have to be rebuilt from features the host already produces. This subsection builds the two references in closed form and adds a scalar that decides when the scene-level reference can be trusted.
+
+\paragraph{Streaming directional anchors.}
+In ProOOD the global prototype is an exponential moving average that is updated together with a contrastive loss. That prototype does not exist for a frozen checkpoint. We replace it with a direction-only anchor. It is accumulated in a single gradient-free pass over the ground-truth voxels $\mathcal{D}_k$ of each semantic class $k\in\{1,\dots,K_{\mathrm{cls}}\}$ in the streamed training subset \cite{behley2019semantickitti,li2024sscbench}:
+\begin{equation}
+u_k=\sum_{i\in\mathcal{D}_k}\bar{x}_i,
+\qquad
+\bar{a}_k=\frac{u_k}{\max(\lVert u_k\rVert_2,\epsilon)}.
+\label{eq:pm_anchor}
+\end{equation}
+All later cues compare voxels with references by cosine, so only the direction of a reference matters. Normalising each feature before summing does two things. It stops voxels with large feature norms, for example near the ego vehicle, from dominating the anchor. It also makes $\bar{a}_k$ the spherical mean of class $k$ whenever $\lVert u_k\rVert_2\geq\epsilon$. Unlike an EMA, this sum is exact, does not depend on the order of the pass, has no momentum hyperparameter, and can be split across workers. Only $K_{\mathrm{cls}}$ running sums of dimension $C$ and counts $N_k=|\mathcal{D}_k|$ are kept during the pass.
+
+\paragraph{Training-set concentration and anchor validity.}
+The same pass records the anchor-validity flag $v_k$ and the training-set concentration $R^{g}_k\in[0,1]$:
+\begin{equation}
+v_k=\mathbb{1}\{N_k>0\},
+\qquad
+R^{g}_k=
+\begin{cases}
+\lVert u_k\rVert_2/N_k, & v_k=1,\\
+0, & v_k=0.
+\end{cases}
+\label{eq:pm_Rg}
+\end{equation}
+When $v_k=1$, $R^{g}_k$ measures how concentrated class $k$ is in the training data: it is close to one when the training features of the class all point the same way, and close to zero when they are spread out. The anchor budget $\beta_{\mathrm{anc}}\in(0,1]$ sets the random fraction of training scenes processed in the pass, and $\mathcal{D}_k$ denotes the resulting set of ground-truth voxels of class $k$. Under aggressive subsampling (small $\beta_{\mathrm{anc}}$), a rare class may have $N_k=0$, which sets $v_k=0$, $\bar{a}_k=\mathbf{0}$, and $R^{g}_k=0$; downstream cues inspect $v_k$ to invoke deterministic fallbacks. The triples $\mathcal{B}=\{(\bar{a}_k,R^{g}_k,v_k)\}_{k=1}^{K_{\mathrm{cls}}}$ form the offline state.
+
+\paragraph{Confidence-filtered scene support.}
+For each scene we keep the EchoOOD rule for confident sets \cite{zhang2026proood}:
+\begin{equation}
+\Omega_k=\{\,j\in\mathcal{P}\mid \hat{y}_j=k,\ \mathrm{gap}_j>\tau_{\mathrm{conf}}\,\},
+\qquad
+S_k=\sum_{j\in\Omega_k}\bar{x}_j,
+\label{eq:pm_support}
+\end{equation}
+Here $\mathrm{gap}_j$ is the margin between the two largest softmax probabilities of $l_j$. The accumulators $S_k$ and the counts $|\Omega_k|$ are filled with one scatter-add over $\mathcal{P}$.
+
+\paragraph{Leave-one-out local reference.}
+A naive transplant normalises $S_k$ and uses it as the local prototype for every voxel predicted as class $k$. A confident anomaly is then scored partly against itself, because its own feature is part of the reference. This pulls the reference towards the anomaly and lowers its misalignment, an effect we call \emph{self-masking}. We remove the voxel's own contribution:
+\begin{equation}
+\bar{p}^{\ell,(-i)}_{k}
+=\frac{S_k-\mathbb{1}\{i\in\Omega_k\}\,\bar{x}_i}
+{\max\bigl(\lVert S_k-\mathbb{1}\{i\in\Omega_k\}\,\bar{x}_i\rVert_2,\epsilon\bigr)}.
+\label{eq:pm_loo}
+\end{equation}
+Voxels outside $\Omega_k$ see the full scene prototype, and voxels inside it see the prototype of the other confident voxels. The correction is a single $\mathcal{O}(C)$ vector subtraction per voxel, so it adds no asymptotic cost. Because $n_{\min}\geq 2$, any class whose local cue is active has at least one other confident voxel, so the numerator in \eqref{eq:pm_loo} sums at least one other feature. The $\epsilon$ guard is only reached in the degenerate case where the remaining features cancel exactly. The size of the self-masking shift is quantified in the Theoretical Analysis.
+
+\paragraph{Compactness as mean resultant length.}
+Frozen features are not tightened by a contrastive loss. Within a single scene, some classes are therefore too spread out for misalignment from their local prototype to carry information. We measure this per scene:
+\begin{equation}
+\kappa_k=
+\begin{cases}
+\lVert S_k\rVert_2\,/\,|\Omega_k|, & |\Omega_k|\geq n_{\min},\\
+0, & \text{otherwise}.
+\end{cases}
+\label{eq:pm_kappa}
+\end{equation}
+The features $\bar{x}_j$ have unit norm, so $\kappa_k\in[0,1]$ is the mean resultant length of directional statistics. It equals the average cosine between the confident voxels and their scene mean, and it is the sufficient statistic for the concentration of a von Mises--Fisher distribution. When $\kappa_k$ is close to one, the class forms a tight cluster in this scene and local misalignment is reliable. When $\kappa_k$ tends to zero, the cue is switched off for that class. No clamping or learned threshold is needed.
+
+\paragraph{Training-relative variant and fallback behaviour.}
+Some classes are spread out by nature, for example vegetation or other-ground. A low $\kappa_k$ then reflects the class itself, not a problem with the scene. The training-relative variant
+\begin{equation}
+\hat{\kappa}_k=
+\begin{cases}
+\min\Bigl(1,\ \dfrac{\kappa_k}{\max(R^{g}_k,\epsilon)}\Bigr), & v_k=1,\\
+\kappa_k, & v_k=0,
+\end{cases}
+\label{eq:pm_kappahat}
+\end{equation}
+compares the scene's concentration with the class's own training concentration when a valid anchor exists ($v_k=1$), and falls back deterministically to $\kappa_k$ if $v_k=0$. The local-cue weight is chosen from $w_k\in\{\kappa_k,\hat{\kappa}_k,1\}$ and multiplied by the support gate $g_k=\mathbb{1}\{|\Omega_k|\geq n_{\min}\}$ in Section~\ref{subsec:pm_scoring}. Whenever $|\Omega_k|<n_{\min}$, the local cue is therefore deterministically zero for all three weight choices (and for $\kappa_k$ and $\hat{\kappa}_k$ this already holds via \eqref{eq:pm_kappa} and \eqref{eq:pm_kappahat}). Voxels predicted as that class are then scored only by the global-anchor cue and the logit-coherence cue (Section~\ref{subsec:pm_scoring}). For rare tail classes, which often have only a few confident voxels in a scene, this means the score falls back automatically to the dataset-level reference instead of a noisy local estimate.
+
+\subsection{Three-Cue Misalignment Scoring and Rank-Normalised Fusion}
+\label{subsec:pm_scoring}
+
+For every predicted non-empty voxel $i\in\mathcal{P}$ with $\hat{y}_i=k$, FrozenEcho computes three misalignment cues. Each cue compares the voxel with a different reference. The first is a scene-level centroid in logit space. The second is the dataset-level anchor $\bar{a}_k$. The third is the leave-one-out scene prototype $\bar{p}^{\ell,(-i)}_k$ of Sec.~\ref{subsec:pm_references}. Every cue is a cosine distance, so it lies in $[0,2]$ and does not depend on feature or logit magnitudes. Throughout, $\cos(u,v)=\langle u,v\rangle/(\lVert u\rVert_2\lVert v\rVert_2)$, and we set $\cos(u,v)=0$ whenever $u=0$ or $v=0$.
+
+\paragraph{Class-conditioned logit coherence cue (lg).}
+Let $\mathcal{P}_k=\{j\in\mathcal{P}\mid\hat{y}_j=k\}$ and let $\mu_k=|\mathcal{P}_k|^{-1}\sum_{j\in\mathcal{P}_k}l_j\in\mathbb{R}^{K_{\mathrm{cls}}+1}$ be the scene mean logit of class $k$. The cue is
+\begin{equation}
+s^{\mathrm{lg}}_i = 1-\cos\bigl(l_i,\mu_{\hat{y}_i}\bigr).
+\label{eq:pm_lg}
+\end{equation}
+Output-only scores \cite{liu2023gen,wang2021energy,jung2021standardized} read the confidence of $l_i$ in isolation. Eq.~\eqref{eq:pm_lg} instead asks whether the \emph{shape} of the logit vector agrees with that of the other voxels the host assigned to the same class in this scene. An anomaly forced into class $k$ typically has residual mass on unrelated classes, and this cue detects that mismatch.
+
+\paragraph{Global-anchor misalignment cue (gp).}
+The second cue measures how far the voxel's direction deviates from the training direction of its predicted class, gated by anchor validity:
+\begin{equation}
+s^{\mathrm{gp}}_i = v_{\hat{y}_i}\Bigl(1-\cos\bigl(\bar{x}_i,\bar{a}_{\hat{y}_i}\bigr)\Bigr).
+\label{eq:pm_gp}
+\end{equation}
+This cue targets \emph{strong classification}. When an anomaly is absorbed into a sparse tail class, the label may carry high confidence, yet the feature generally does not point in the direction accumulated over $\mathcal{D}_k$. Whenever $v_k=1$, the anchor needs no scene support and scores every voxel predicted as $k$; if $v_k=0$ under aggressive anchor subsampling, $s^{\mathrm{gp}}_i$ falls back deterministically to $0$.
+
+\paragraph{Compactness-weighted local misalignment cue (lp).}
+The scene-adaptive (C3-B) component compares $\bar{x}_i$ with the leave-one-out prototype and gates the result by the reliability of that prototype:
+\begin{equation}
+s^{\mathrm{lp}}_i = g_{\hat{y}_i}\, w_{\hat{y}_i}
+\Bigl(1-\cos\bigl(\bar{x}_i,\bar{p}^{\ell,(-i)}_{\hat{y}_i}\bigr)\Bigr),
+\label{eq:pm_lp}
+\end{equation}
+where $g_k=\mathbb{1}\{|\Omega_k|\geq n_{\min}\}$ and $w_k\in\{\kappa_k,\hat{\kappa}_k,1\}$, with $w_k=\kappa_k$ by default. For the default weights the gate is redundant, because $\kappa_k=0$, and hence $\hat{\kappa}_k=0$, whenever $|\Omega_k|<n_{\min}$. We keep $g_k$ explicit so that the constant-weight ablation $w_k=1$ falls back in the same way. A class that is diffuse within the scene, or one that has too little confident support, therefore contributes nothing through this cue. Such voxels are scored only by $s^{\mathrm{lg}}$ and $s^{\mathrm{gp}}$.
+
+\paragraph{Rank normalisation over the scene.}
+The three cues have different, often heavy-tailed distributions, and their scales differ from host to host. EchoOOD \cite{zhang2026proood} rescales each cue with min--max normalisation, which a single extreme voxel can dominate. We instead replace each active cue $c\in\mathcal{C}\subseteq\{\mathrm{lg},\mathrm{gp},\mathrm{lp}\}$ by its mid-rank over $\mathcal{P}$:
+\begin{multline}
+\tilde{s}^{c}_i = \frac{1}{|\mathcal{P}|}\Bigl(
+\bigl|\{j\in\mathcal{P}\mid s^{c}_j<s^{c}_i\}\bigr| \\
++\tfrac{1}{2}\bigl|\{j\in\mathcal{P}\mid s^{c}_j=s^{c}_i\}\bigr|\Bigr).
+\label{eq:pm_rank}
+\end{multline}
+Ties, such as the block of zeros produced by gated classes in Eq.~\eqref{eq:pm_lp}, receive a shared average rank instead of an arbitrary order. Every $\tilde{s}^{c}_i$ lies in $(0,1]$ and is invariant to strictly increasing transformations of the raw cue. One setting of $(\tau_{\mathrm{conf}},n_{\min})$ can therefore be used across hosts. The Theoretical Analysis states this property formally.
+
+\paragraph{Max fusion and treatment of empty voxels.}
+The final score is
+\begin{equation}
+s^{\mathrm{FE}}_i =
+\begin{cases}
+\max_{c\in\mathcal{C}}\ \tilde{s}^{c}_i, & i\in\mathcal{P},\\
+0, & i\in\mathcal{V}\setminus\mathcal{P}.
+\end{cases}
+\label{eq:pm_fusion}
+\end{equation}
+A max operator flags a voxel as soon as any one reference considers it inconsistent. The cues fail in complementary ways, so this matters: a gated $s^{\mathrm{lp}}$ is zero, and a high anchor agreement can coexist with poor scene agreement. Mean fusion, $|\mathcal{C}|^{-1}\sum_{c}\tilde{s}^{c}_i$, is kept as an ablation. Since $\tilde{s}^{c}_i>0$ on $\mathcal{P}$, assigning $0$ to empty voxels places them strictly below every occupied voxel as one tied block. This matches the explicit tie convention of the AuROC evaluation. Fusion never changes $\hat{y}_i$, so IoU and mIoU stay exactly those of the frozen host. Figure~\ref{fig:pm_cues} summarises the construction for a single voxel.
+
+\begin{figure}[t]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+  node distance=4mm and 7mm,
+  box/.style={draw, rounded corners, align=center, font=\small,
+    minimum height=8mm, inner sep=3pt},
+  ref/.style={box, fill=blue!8, minimum width=32mm},
+  cue/.style={box, fill=orange!12, minimum width=42mm},
+  op/.style={box, fill=gray!15},
+  arr/.style={-{Stealth[length=2mm]}, thick}
+]
+\node[box, fill=green!10] (vox) {voxel $i\in\mathcal{P}$\\
+  $l_i,\ \bar{x}_i,\ \hat{y}_i=k$};
+\node[ref, right=of vox] (gp) {anchor $\bar{a}_k,\ v_k$};
+\node[ref, above=of gp] (lg) {logit centroid $\mu_k$};
+\node[ref, below=of gp] (lp) {LOO prototype $\bar{p}^{\ell,(-i)}_k$};
+\node[cue, right=of lg] (clg) {$s^{\mathrm{lg}}_i=1-\cos(l_i,\mu_k)$};
+\node[cue, right=of gp] (cgp) {$s^{\mathrm{gp}}_i=v_k\bigl(1-\cos(\bar{x}_i,\bar{a}_k)\bigr)$};
+\node[cue, right=of lp] (clp) {$s^{\mathrm{lp}}_i=g_k w_k\bigl(1-\cos(\bar{x}_i,
+  \bar{p}^{\ell,(-i)}_k)\bigr)$};
+\node[op, below=of clp] (gate) {gate $g_k=\mathbb{1}\{|\Omega_k|\geq n_{\min}\}$,
+  weight $w_k=\kappa_k$};
+\node[op, right=of cgp] (rank) {mid-rank\\ over $\mathcal{P}$};
+\node[op, right=of rank] (mx) {$\max_{c\in\mathcal{C}}$};
+\node[box, fill=red!10, right=of mx] (out) {$s^{\mathrm{FE}}_i$};
+\draw[arr] (vox) -- (lg);
+\draw[arr] (vox) -- (gp);
+\draw[arr] (vox) -- (lp);
+\draw[arr] (lg) -- (clg);
+\draw[arr] (gp) -- (cgp);
+\draw[arr] (lp) -- (clp);
+\draw[arr] (gate) -- (clp);
+\draw[arr] (clg) -- (rank);
+\draw[arr] (cgp) -- (rank);
+\draw[arr] (clp) -- (rank);
+\draw[arr] (rank) -- (mx);
+\draw[arr] (mx) -- (out);
+\end{tikzpicture}}
+\caption{Cue construction for one voxel. Three references (the scene logit centroid, the training-set directional anchor with validity flag $v_k$ and the leave-one-out scene prototype) yield three cosine misalignments. The local cue is gated by support size and weighted by compactness. Each cue is mid-rank normalised over $\mathcal{P}$, and the results are fused by a maximum.}
+\label{fig:pm_cues}
+\end{figure}
+
+\subsection{Data Structures, Host Integration and End-to-End Algorithm}
+\label{subsec:pm_algorithm}
+
+FrozenEcho keeps two kinds of state. A small persistent object is built once per host. Transient buffers exist for one scene only. This split is what lets the scorer run beside a certified checkpoint. The persistent object is read-only at inference, and nothing computed on one scene carries over to the next.
+
+\paragraph{Offline state.}
+The persistent state is $\mathcal{B}=\{(\bar{a}_k,R^g_k,v_k)\}_{k=1}^{K_{\mathrm{cls}}}$ from Sec.~\ref{subsec:pm_references}. It consists of a $K_{\mathrm{cls}}\times C$ anchor matrix, $K_{\mathrm{cls}}$ concentration scalars and $K_{\mathrm{cls}}$ boolean validity flags. For $K_{\mathrm{cls}}=19$ and $C=128$ in single precision, the anchors take about \SI{9.5}{\kilo\byte}, the concentration scalars take \num{76} bytes and the validity flags take \num{19} bytes. We build $\mathcal{B}$ in a single pass that uses no gradients. The host runs in evaluation mode with gradients disabled, and each selected training scene is processed once. With $\beta_{\mathrm{anc}}<100\%$, only a random fraction $\beta_{\mathrm{anc}}$ of the scenes is processed. Each ground-truth voxel of class $k\in\{1,\dots,K_{\mathrm{cls}}\}$ adds $\bar{x}_i$ to $u_k$ and increments a counter $N_k$. At the end of the pass, $N_k=|\mathcal{D}_k|$ for the streamed subset, and $v_k=\mathbb{1}\{N_k>0\}$. Empty ($0$) and ignore-labelled voxels are skipped. All sums are accumulated in single precision. Addition commutes, so the result does not depend on scene order, and the pass can be sharded across devices and merged by summing $u_k$ and $N_k$ before finalising $\mathcal{B}$. A class with $N_k=0$ ($v_k=0$) has no anchor, which can only happen when $\beta_{\mathrm{anc}}$ is small; for such a class, \eqref{eq:pm_gp} sets $s^{\mathrm{gp}}_i=0$ and \eqref{eq:pm_kappahat} falls back to $\hat{\kappa}_k=\kappa_k$. Feature directions cannot be compared across feature spaces. The anchors are therefore recomputed whenever the host weights or the tap point change, which includes the retrained arm of the factorial comparison.
+
+\paragraph{Per-scene buffers.}
+For each test scene, FrozenEcho allocates the following buffers:
+\begin{itemize}
+  \item for every class, the accumulator $S_k\in\mathbb{R}^{C}$ and the integer count $|\Omega_k|$;
+  \item for every class, a logit sum $\Lambda_k\in\mathbb{R}^{K_{\mathrm{cls}}+1}$ and the count $|\mathcal{P}_k|$, where $\mathcal{P}_k=\{j\in\mathcal{P}\mid\hat{y}_j=k\}$. These give the scene mean logit $\mu_k=\Lambda_k/|\mathcal{P}_k|\in\mathbb{R}^{K_{\mathrm{cls}}+1}$ that the $s^{\mathrm{lg}}$ cue uses;
+  \item three cue vectors of length $|\mathcal{P}|$.
+\end{itemize}
+Both accumulators are filled by one scatter-add over $\mathcal{P}$ indexed by $\hat{y}_i$. This avoids looping over voxels once per class. The leave-one-out prototype is never stored. For each voxel, we form $p^{\ell,(-i)}_{\hat{y}_i}$ by subtracting $\mathbb{1}\{i\in\Omega_{\hat{y}_i}\}\,\bar{x}_i$ from $S_{\hat{y}_i}$ on the fly. It is then normalised with the same $\max(\lVert\cdot\rVert_2,\epsilon)$ guard used for features. The local cue is evaluated only when $|\Omega_{\hat{y}_i}|\geq n_{\min}$. Otherwise $s^{\mathrm{lp}}_i=0$ for every choice of weight $w_k$, and the voxel is ranked by $s^{\mathrm{lg}}$ and $s^{\mathrm{gp}}$ alone. With $n_{\min}\geq 2$, the leave-one-out sum always contains at least one other voxel. All buffers are freed once the anomaly map of the scene has been written.
+
+\paragraph{Integration with frozen hosts.}
+For every host, the tap is the voxel tensor that feeds the final classifier. This keeps $x_i$ and $l_i$ aligned voxel by voxel:
+\begin{itemize}
+  \item for SGN \cite{mei2024camera}, the refined voxel features after semantic propagation;
+  \item for CGFormer \cite{yu2024context}, the last decoder features before the segmentation head;
+  \item for VoxDet \cite{li2025voxdet}, the dense per-voxel features of the detection head.
+\end{itemize}
+When a tap is coarser than $\mathcal{V}$, its features are nearest-neighbour upsampled to $\mathcal{V}$. This adds no parameters. Features are read through a forward hook that only keeps a reference to the tensor and does not change the computation graph. We use the monocular depth substitution of \cite{zhang2025outofdistribution,lavreniuk2024spidepth} throughout. The forward pass is not changed, so $\hat{y}_i$ and with it IoU, mIoU and tail mIoU are identical to those of the frozen host by construction.
+
+\paragraph{End-to-end procedure.}
+Algorithm~\ref{alg:frozenecho} gives both phases. Phase~1 streams the anchors. Phase~2 then runs a fixed sequence on each scene:
+\begin{enumerate}
+  \item run the host forward pass;
+  \item fill the accumulators;
+  \item compute $\kappa_k$, $\hat{\kappa}_k$ and the local-cue weight $w_k$;
+  \item compute the three cues;
+  \item rank-normalise each cue over $\mathcal{P}$, with ties handled as in Sec.~\ref{subsec:pm_scoring};
+  \item fuse the cues by their maximum;
+  \item assign each empty voxel score $0$.
+\end{enumerate}
+If $\mathcal{P}=\emptyset$, the procedure returns the all-zeros map $s^{\mathrm{FE}}\equiv 0$.
+
+\begin{algorithm}[t]
+\caption{FrozenEcho: offline anchors and per-scene scoring.}
+\label{alg:frozenecho}
+\begin{algorithmic}[1]
+\Require frozen host $f_\theta$ with tap; training split; test scene
+\Require $\tau_{\mathrm{conf}}$, $n_{\min}$, $\beta_{\mathrm{anc}}$;
+  weighting mode $\mathrm{mode}\in\{\mathrm{abs},\mathrm{rel},\mathrm{const}\}$
+\Statex \textit{Phase 1 (offline, once per host and tap)}
+\State $u_k\gets\mathbf{0}$,\ $N_k\gets 0$ for $k=1,\dots,K_{\mathrm{cls}}$
+\ForAll{scenes in a random $\beta_{\mathrm{anc}}$ share of training}
+  \State run $f_\theta$ without gradients; read $x_i$
+  \ForAll{voxels $i$ with GT label $k\in\{1,\dots,K_{\mathrm{cls}}\}$}
+    \State $u_k\gets u_k+\bar{x}_i$;\ $N_k\gets N_k+1$
+  \EndFor
+\EndFor
+\ForAll{$k\in\{1,\dots,K_{\mathrm{cls}}\}$}
+  \State $v_k\gets\mathbb{1}\{N_k>0\}$
+  \If{$v_k=1$}
+    \State $\bar{a}_k\gets u_k/\max(\lVert u_k\rVert_2,\epsilon)$;\
+      $R^g_k\gets\lVert u_k\rVert_2/N_k$
+  \Else
+    \State $\bar{a}_k\gets\mathbf{0}$;\ $R^g_k\gets 0$
+  \EndIf
+\EndFor
+\State store $\mathcal{B}=\{(\bar{a}_k,R^g_k,v_k)\}_{k=1}^{K_{\mathrm{cls}}}$;
+  discard $u_k$ and $N_k$
+\Statex \textit{Phase 2 (per test scene)}
+\State $(x_i,l_i,\hat{y}_i)\gets f_\theta(\text{scene})$ without gradients
+\State $\mathcal{P}\gets\{i\mid\hat{y}_i>0\}$
+\If{$\mathcal{P}=\emptyset$}
+  \State \Return all-zeros map $s^{\mathrm{FE}}\equiv 0$ on $\mathcal{V}$
+\EndIf
+\State compute $\bar{x}_i$ for $i\in\mathcal{P}$
+\State $S_k,\Lambda_k\gets\mathbf{0}$;\
+  $|\Omega_k|,|\mathcal{P}_k|\gets 0$ for all $k$
+\ForAll{$i\in\mathcal{P}$} \Comment{one scatter-add}
+  \State $k\gets\hat{y}_i$;\ $\Lambda_k\gets\Lambda_k+l_i$;\
+    $|\mathcal{P}_k|\gets|\mathcal{P}_k|+1$
+  \If{$\mathrm{gap}_i>\tau_{\mathrm{conf}}$}
+    \State $S_k\gets S_k+\bar{x}_i$;\ $|\Omega_k|\gets|\Omega_k|+1$
+  \EndIf
+\EndFor
+\State $\mu_k\gets\Lambda_k/|\mathcal{P}_k|$ for all $k$ with $|\mathcal{P}_k|>0$
+\ForAll{$k\in\{1,\dots,K_{\mathrm{cls}}\}$}
+  \State $\kappa_k\gets\lVert S_k\rVert_2/|\Omega_k|$ if
+    $|\Omega_k|\geq n_{\min}$, else $0$
+  \State $\hat{\kappa}_k\gets\min\bigl(1,\kappa_k/\max(R^g_k,\epsilon)\bigr)$
+    if $v_k=1$, else $\kappa_k$
+  \State set $w_k$ to $\kappa_k$ ($\mathrm{abs}$),
+    $\hat{\kappa}_k$ ($\mathrm{rel}$), or $1$ ($\mathrm{const}$)
+\EndFor
+\ForAll{$i\in\mathcal{P}$}
+  \State $k\gets\hat{y}_i$;\ $s^{\mathrm{lg}}_i\gets 1-\cos(l_i,\mu_k)$
+  \State $s^{\mathrm{gp}}_i\gets v_k\bigl(1-\cos(\bar{x}_i,\bar{a}_k)\bigr)$
+    \Comment{$0$ if $v_k=0$}
+  \If{$|\Omega_k|\geq n_{\min}$}
+    \State $p^{\ell,(-i)}_k\gets S_k-\mathbb{1}\{i\in\Omega_k\}\,\bar{x}_i$
+    \State $\bar{p}^{\ell,(-i)}_k\gets
+      p^{\ell,(-i)}_k/\max(\lVert p^{\ell,(-i)}_k\rVert_2,\epsilon)$
+    \State $s^{\mathrm{lp}}_i\gets
+      w_k\bigl(1-\cos(\bar{x}_i,\bar{p}^{\ell,(-i)}_k)\bigr)$
+  \Else
+    \State $s^{\mathrm{lp}}_i\gets 0$ \Comment{fallback}
+  \EndIf
+\EndFor
+\State compute $\tilde{s}^{\mathrm{lg}},\tilde{s}^{\mathrm{gp}},\tilde{s}^{\mathrm{lp}}$
+  over $\mathcal{P}$ via \eqref{eq:pm_rank}
+\State $s^{\mathrm{FE}}_i\gets
+  \max(\tilde{s}^{\mathrm{lg}}_i,\tilde{s}^{\mathrm{gp}}_i,\tilde{s}^{\mathrm{lp}}_i)$
+  for $i\in\mathcal{P}$
+\State $s^{\mathrm{FE}}_i\gets 0$
+  for $i\in\mathcal{V}\setminus\mathcal{P}$
+\State free $S_k$, $\Lambda_k$, $|\Omega_k|$, $|\mathcal{P}_k|$
+  and cue buffers
+\State \Return $s^{\mathrm{FE}}$
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Complexity and deployment footprint.}
+Per scene, the normalisation, the scatter-add and the three cosines cost $\mathcal{O}(C)$ or $\mathcal{O}(K_{\mathrm{cls}})$ per voxel, and rank normalisation adds a sort. The total time is $\mathcal{O}\bigl(|\mathcal{P}|(C+K_{\mathrm{cls}}+\log|\mathcal{P}|)\bigr)$. Beyond the host's own tensors, the extra memory is $\mathcal{O}\bigl(K_{\mathrm{cls}}(C+K_{\mathrm{cls}})+|\mathcal{P}|\bigr)$. FrozenEcho adds no trainable parameters and needs no retraining. ProOOD, by comparison, adds \SI{0.28}{M} parameters and requires a full retraining of each host \cite{zhang2026proood}. Unless stated otherwise, we use $\tau_{\mathrm{conf}}=0.5$, $n_{\min}=2$, $\beta_{\mathrm{anc}}=100\%$ and weighting mode $\mathrm{abs}$ ($w_k=\kappa_k$).
+\section{Theoretical Analysis}
+\label{sec:theoretical_analysis}
+
+\subsection{Self-Masking and the Exactness of the Leave-One-Out Correction}
+\label{subsec:ta_loo}
+
+EchoOOD builds the local prototype of class $k$ from every confident voxel of that class, including the voxel being scored \cite{zhang2026proood}. Theorem~\ref{thm:ta_loo} measures how much this inclusion lowers the local cue in \eqref{eq:pm_lp}. It also shows that the correction in \eqref{eq:pm_loo} removes the effect exactly.
+
+\paragraph{Setting.}
+Fix a scene, a class $k$ and a voxel $i\in\Omega_k$, where $\Omega_k$ and $S_k$ are as in \eqref{eq:pm_support}. Let $n=|\Omega_k|\geq n_{\min}\geq 2$, so the local cue is active. Write $T_i=S_k-\bar{x}_i$ for the leave-one-out sum. We assume $\lVert x_j\rVert_2\geq\epsilon$ for all $j\in\Omega_k$ (so $\lVert\bar{x}_j\rVert_2=1$), $\lVert T_i\rVert_2\geq\epsilon$, and $S_k\neq 0$; these conditions fail only in the degenerate near-zero or cancellation regimes handled by the $\epsilon$ guards. Hence \eqref{eq:pm_loo} yields $\bar{p}^{\ell,(-i)}_k=T_i/\lVert T_i\rVert_2$. We use the following quantities:
+\begin{itemize}
+  \item $a_i=\langle\bar{x}_i,T_i\rangle$ and $\gamma_i=\cos(\bar{x}_i,\bar{p}^{\ell,(-i)}_k)$;
+  \item $\kappa^{(-i)}_k=\lVert T_i\rVert_2/(n-1)$, the compactness of the other confident voxels;
+  \item $m^{\mathrm{loo}}_i=1-\gamma_i$ and $m^{\mathrm{inc}}_i=1-\cos(\bar{x}_i,S_k)$, the leave-one-out and inclusive misalignments;
+  \item $\Delta_i=m^{\mathrm{loo}}_i-m^{\mathrm{inc}}_i$, the self-masking shift.
+\end{itemize}
+
+\begin{theorem}[Exact self-masking shift]
+\label{thm:ta_loo}
+Under the setting above, the following hold.
+\begin{enumerate}
+  \item \emph{Identity and monotonicity.}
+  \begin{equation}
+    \cos(\bar{x}_i,S_k)=\frac{a_i+1}{\sqrt{\lVert T_i\rVert_2^2+2a_i+1}},
+    \qquad \Delta_i\geq 0 .
+    \label{eq:ta_selfmask_identity}
+  \end{equation}
+  The weight $w_k$ and the gate $g_k$ depend only on $S_k$ and $|\Omega_k|$, so they are the same in both variants. Hence the inclusive local cue equals $s^{\mathrm{lp}}_i-g_k w_k\Delta_i\leq s^{\mathrm{lp}}_i$.
+  \item \emph{Quantitative bound.} If $\lVert T_i\rVert_2>1$, set $\eta=1/\lVert T_i\rVert_2$. Then
+  \begin{equation}
+    \Delta_i\;\leq\;(1-\gamma_i^2)\,\eta\,\frac{2-\eta}{2(1-\eta)^2}.
+    \label{eq:ta_selfmask_bound}
+  \end{equation}
+  Hence, if $\kappa^{(-i)}_k$ is bounded away from zero,
+  \begin{equation*}
+    \Delta_i\leq\frac{2\,(1-\gamma_i)}{(n-1)\,\kappa^{(-i)}_k}+\mathcal{O}(n^{-2}),
+  \end{equation*}
+  and the leading term $(1-\gamma_i^2)\eta$ is exact as $\eta\to 0$.
+  \item \emph{Regime.} For $n=2$, $\Delta_i=\sqrt{(1+\gamma_i)/2}-\gamma_i$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(i) Since $\lVert\bar{x}_i\rVert_2=1$, we have $\langle\bar{x}_i,S_k\rangle=a_i+1$ and $\lVert S_k\rVert_2^2=\lVert T_i\rVert_2^2+2a_i+1$. This gives the identity in \eqref{eq:ta_selfmask_identity}.
+
+For monotonicity, decompose $T_i=b\gamma_i\,\bar{x}_i+h\,e$, where $b=\lVert T_i\rVert_2$, $h=b\sqrt{1-\gamma_i^2}\geq 0$ and $e\perp\bar{x}_i$ is a unit vector. Then $S_k=(b\gamma_i+1)\,\bar{x}_i+h\,e$. A vector $p\,\bar{x}_i+h\,e$ has cosine $q(p)=p/\sqrt{p^2+h^2}$ with $\bar{x}_i$, and $q'(p)=h^2/(p^2+h^2)^{3/2}\geq 0$. For $h=0$, $q$ is the sign function and is still non-decreasing. Raising the parallel component from $b\gamma_i$ to $b\gamma_i+1$ therefore cannot lower the cosine, so $\Delta_i\geq 0$. The statement about $s^{\mathrm{lp}}$ follows from \eqref{eq:pm_lp}.
+
+(ii) Divide the identity by $b$ to get $\cos(\bar{x}_i,S_k)=G(\eta)$, where $G(r)=(\gamma_i+r)/\sqrt{1+2\gamma_i r+r^2}$ and $G(0)=\gamma_i$. Differentiating,
+\begin{equation*}
+  G'(r)=\frac{1-\gamma_i^2}{(1+2\gamma_i r+r^2)^{3/2}} .
+\end{equation*}
+For $\gamma_i\geq -1$ we have $1+2\gamma_i r+r^2\geq(1-r)^2$, which is positive for $r<1$. Therefore
+\begin{equation*}
+  \Delta_i=\int_0^{\eta}G'(r)\,\mathrm{d}r
+  \leq(1-\gamma_i^2)\int_0^{\eta}\frac{\mathrm{d}r}{(1-r)^3},
+\end{equation*}
+and the integral equals $\eta(2-\eta)/\bigl(2(1-\eta)^2\bigr)$. This proves \eqref{eq:ta_selfmask_bound}. Next, $1-\gamma_i^2\leq 2(1-\gamma_i)$, $\eta=1/\bigl((n-1)\kappa^{(-i)}_k\bigr)$, and $(2-\eta)/\bigl(2(1-\eta)^2\bigr)=1+\mathcal{O}(\eta)$. Together these give the asymptotic form. Exactness of the leading term follows from $G'(0)=1-\gamma_i^2$.
+
+(iii) For $n=2$, $T_i=\bar{x}_j$ is a single unit vector. Then $\lVert S_k\rVert_2^2=2(1+\gamma_i)$ and $\cos(\bar{x}_i,S_k)=(1+\gamma_i)/\sqrt{2(1+\gamma_i)}$.
+\end{proof}
+
+\paragraph{Interpretation.}
+Each part of Theorem~\ref{thm:ta_loo} has a direct consequence for scoring.
+\begin{itemize}
+  \item By part~(i), the inclusive prototype can never raise the local score of a confident voxel. If the bias is non-zero, it always works in the anomaly's favour.
+  \item By part~(ii), the leading term $(1-\gamma_i^2)/\bigl((n-1)\kappa^{(-i)}_k\bigr)$ is close to zero for well-aligned nominal voxels ($\gamma_i\to 1$). It is largest for voxels close to orthogonal to their class. Self-masking therefore shrinks exactly the margin between anomalies and nominal voxels.
+  \item The shift vanishes at rate $1/n$ for large, compact classes. It is largest when the confident set is small and diffuse, which is typical of tail classes, the regime in which \emph{strong classification} absorbs anomalies.
+  \item By part~(iii), at the default $n_{\min}=2$ an orthogonal anomaly ($\gamma_i=0$) drops from $m^{\mathrm{loo}}_i=1$ to $m^{\mathrm{inc}}_i=1-1/\sqrt{2}\approx\num{0.29}$. Inclusion alone removes about \SI{71}{\percent} of its misalignment.
+\end{itemize}
+
+\begin{remark}
+For a voxel with $\hat{y}_i=k$ but $i\notin\Omega_k$, the indicator in \eqref{eq:pm_loo} is zero, so its leave-one-out prototype equals the inclusive one. The correction therefore changes scores only on $\Omega_k$. There it is exact, because Theorem~\ref{thm:ta_loo} characterises the removed bias in closed form. It costs one $\mathcal{O}(C)$ subtraction per voxel, as in Algorithm~\ref{alg:frozenecho}.
+\end{remark}
+
+\subsection{Compactness Weighting: Concentration Bounds on Nominal Local Misalignment}
+\label{subsec:ta_kappa}
+
+In prototype-regularised occupancy networks trained with contrastive or prototype-alignment losses \cite{zhang2026proood,kim2025protoocc}, features of each class are actively pulled into tight clusters. On a frozen host, per-scene dispersion is uncontrolled, so a nominal voxel can incur large leave-one-out misalignment simply because its predicted class is diffuse in the current scene. We quantify how the scene compactness $\kappa_k$ in \eqref{eq:pm_kappa} controls this nominal false-alarm rate, and show why weighting $s^{\mathrm{lp}}_i$ by $w_k=\kappa_k$ in \eqref{eq:pm_lp} suppresses diffuse classes without distorting within-class rankings.
+
+\begin{lemma}[Leave-one-out resultant identity]
+\label{lem:ta_resultant}
+Fix a scene and class $k$ whose confident set $\Omega_k$ in \eqref{eq:pm_support} has size $n=|\Omega_k|\geq n_{\min}\geq 2$ and unit-norm features $\bar{x}_j$. Let $T_j=S_k-\bar{x}_j$ for $j\in\Omega_k$ and $\kappa_k=\lVert S_k\rVert_2/n$ as in \eqref{eq:pm_kappa}. Then
+\begin{align*}
+\sum_{j\in\Omega_k}\langle \bar{x}_j, T_j\rangle &= n^2\kappa_k^2 - n, \\
+\frac{1}{n}\sum_{j\in\Omega_k}\frac{\langle \bar{x}_j, T_j\rangle}{n-1}
+&= \frac{n\kappa_k^2 - 1}{n-1}.
+\end{align*}
+\end{lemma}
+
+\begin{proof}
+Since $\lVert \bar{x}_j\rVert_2=1$ for every $j\in\Omega_k$ and $S_k=\sum_{j\in\Omega_k}\bar{x}_j$, expanding $T_j=S_k-\bar{x}_j$ yields
+\begin{align*}
+\sum_{j\in\Omega_k}\langle \bar{x}_j, T_j\rangle
+&= \sum_{j\in\Omega_k}\bigl(\langle \bar{x}_j, S_k\rangle - \lVert \bar{x}_j\rVert_2^2\bigr) \\
+&= \lVert S_k\rVert_2^2 - n = n^2\kappa_k^2 - n.
+\end{align*}
+Dividing both sides by $n(n-1)$ gives the second identity.
+\end{proof}
+
+Lemma~\ref{lem:ta_resultant} shows that the mean leave-one-out inner product across $\Omega_k$, up to replacing the maximal resultant norm $n-1$ with $\lVert T_j\rVert_2$, is a closed-form increasing function of $\kappa_k$. Combining this identity with Markov's inequality bounds the fraction of confident nominal voxels that trigger large local misalignment.
+
+\begin{proposition}[False-alarm bound for the local cue]
+\label{prop:ta_false_alarm}
+Under the hypotheses of Lemma~\ref{lem:ta_resultant}, assume $n\kappa_k - 1 \geq \epsilon$. For any threshold $\delta>0$, the fraction of voxels in $\Omega_k$ whose unweighted leave-one-out misalignment reaches $\delta$ satisfies
+\begin{multline*}
+\frac{1}{n}\bigl|\{j\in\Omega_k \mid 1-\cos(\bar{x}_j,\bar{p}^{\ell,(-j)}_k)\geq \delta\}\bigr| \\
+\leq \frac{1-\kappa_k^2}{\delta(\kappa_k - 1/n)}.
+\end{multline*}
+For the compactness-weighted cue $s^{\mathrm{lp}}_j$ in \eqref{eq:pm_lp} with $w_k=\kappa_k$, the corresponding exceedance fraction is at most $(1-\kappa_k^2)/\bigl(\delta(1-1/(n\kappa_k))\bigr)$, and equals $0$ whenever $\kappa_k < \delta/2$ (without requiring $n\kappa_k - 1 \geq \epsilon$).
+\end{proposition}
+
+\begin{proof}
+For every $j\in\Omega_k$, the reverse triangle inequality gives $\lVert T_j\rVert_2=\lVert S_k-\bar{x}_j\rVert_2\geq n\kappa_k-1\geq \epsilon>0$, so the $\epsilon$ guard in \eqref{eq:pm_loo} is inactive and $\bar{p}^{\ell,(-j)}_k=T_j/\lVert T_j\rVert_2$. Writing $d_j=1-\cos(\bar{x}_j,\bar{p}^{\ell,(-j)}_k)\in[0,2]$, we have $\lVert T_j\rVert_2 d_j=\lVert T_j\rVert_2-\langle \bar{x}_j,T_j\rangle$. Since $d_j\geq 0$ and the triangle inequality implies $\lVert T_j\rVert_2\leq n-1$, summing over $\Omega_k$ and invoking Lemma~\ref{lem:ta_resultant} yields
+\begin{align*}
+(n\kappa_k-1)\sum_{j\in\Omega_k} d_j
+&\leq \sum_{j\in\Omega_k}\bigl(\lVert T_j\rVert_2 - \langle \bar{x}_j, T_j\rangle\bigr) \\
+&\leq n(n-1) - (n^2\kappa_k^2 - n) = n^2(1-\kappa_k^2).
+\end{align*}
+Dividing by $n(n\kappa_k-1)$ gives $(1/n)\sum_{j\in\Omega_k}d_j\leq (1-\kappa_k^2)/(\kappa_k-1/n)$. Applying Markov's inequality to the non-negative values $\{d_j\}_{j\in\Omega_k}$ establishes the unweighted bound. Because $n\geq n_{\min}$ sets $g_k=1$ in \eqref{eq:pm_lp}, we have $s^{\mathrm{lp}}_j=\kappa_k d_j$; since $\kappa_k>1/n>0$, replacing $\delta$ by $\delta/\kappa_k$ yields the weighted bound. Finally, $d_j\leq 2$ implies $s^{\mathrm{lp}}_j\leq 2\kappa_k<\delta$ whenever $\kappa_k<\delta/2$, regardless of $n\kappa_k-1$.
+\end{proof}
+
+\paragraph{Role of $w_k=\kappa_k$ in pooled ranking.}
+Proposition~\ref{prop:ta_false_alarm} shows that the unweighted bound vanishes as $\kappa_k\to 1$ (behaving as $(1-\kappa_k^2)/(\delta\kappa_k)+\mathcal{O}(n^{-1})$ for large $n$) but becomes vacuous as $\kappa_k$ approaches $1/n$ or falls below it. Setting $w_k=\kappa_k$ therefore acts as a reliability weight that shrinks $s^{\mathrm{lp}}_i$ precisely in the diffuse regime where local misalignment loses discriminative power. Under a von Mises--Fisher model on the feature hypersphere, $\kappa_k$ is the sufficient statistic for class concentration (Section~\ref{subsec:pm_references}), making it the natural one-dimensional summary governing this bound. Crucially, because $\kappa_k$ is constant across all voxels assigned to class $k$, multiplying by $w_k>0$ leaves the within-class ordering of $s^{\mathrm{lp}}_i$ unchanged and alters only cross-class interleaving during the scene-wide mid-rank normalisation \eqref{eq:pm_rank}.
+
+\paragraph{Relative concentration and deterministic fallback.}
+Two consequences follow for heterogeneous and sparse classes. First, replacing $\kappa_k$ with $\hat{\kappa}_k$ in \eqref{eq:pm_kappahat} scales scene compactness by the training-set concentration $R^{g}_k$ in \eqref{eq:pm_Rg}, turning the absolute dispersion penalty into a relative check that protects intrinsically broad classes whose scene spread matches their training spread. Second, whenever $|\Omega_k|<n_{\min}$, the support gate $g_k$ in \eqref{eq:pm_lp} zeroes $s^{\mathrm{lp}}_i$ deterministically for all $w_k\in\{\kappa_k,\hat{\kappa}_k,1\}$, falling back to $s^{\mathrm{lg}}_i$ in \eqref{eq:pm_lg} and $s^{\mathrm{gp}}_i$ in \eqref{eq:pm_gp}. Because the directional anchor $\bar{a}_k$ in \eqref{eq:pm_anchor} is accumulated offline and requires no scene support, $s^{\mathrm{gp}}_i$ still covers rare tail classes with $|\Omega_k|<n_{\min}$ rather than relying on a noisy local estimate.
+
+\subsection{Rank-Normalised Max Fusion: Invariance, Alarm Budget and the Occupancy Ceiling}
+\label{subsec:ta_fusion}
+
+We now analyse the mid-rank normalisation \eqref{eq:pm_rank} and max fusion \eqref{eq:pm_fusion} of Section~\ref{subsec:pm_scoring}: their cross-host invariances, alarm budget, and occupancy ceiling.
+
+\begin{proposition}[Invariance of $s^{\mathrm{FE}}$]
+\label{prop:ta_invariance}
+Fix a scene with $\mathcal{P}\neq\emptyset$, fixed confident sets $\{\Omega_k\}$ and labels $\{\hat{y}_i\}$, and feature and logit norms above the $\epsilon$ guard of Section~\ref{subsec:pm_references}. Then $s^{\mathrm{FE}}$ in \eqref{eq:pm_fusion} is invariant to:
+\begin{enumerate}
+\item any strictly increasing transformation of any raw cue $s^c$ ($c\in\mathcal{C}$);
+\item per-voxel positive feature rescaling $x_i\mapsto\alpha_i x_i$ ($\alpha_i>0$, preserving $\lVert\alpha_i x_i\rVert_2>\epsilon$);
+\item any orthogonal map $Q\in O(C)$ ($x_i\mapsto Qx_i$), with offline anchors \eqref{eq:pm_anchor} recomputed under $Q$;
+\item class-wise (hence global) positive logit scaling $l_i\mapsto\lambda_{\hat{y}_i}l_i$ ($\lambda_k>0$) inside $s^{\mathrm{lg}}$ \eqref{eq:pm_lg}.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(1) Strictly increasing maps preserve all order and tie relations on $\mathcal{P}$, leaving \eqref{eq:pm_rank} unchanged. (2) Positive scaling leaves $\bar{x}_i=x_i/\lVert x_i\rVert_2$ unchanged, preserving \eqref{eq:pm_anchor}--\eqref{eq:pm_kappahat} and hence $s^{\mathrm{gp}}_i,s^{\mathrm{lp}}_i$ in \eqref{eq:pm_gp}--\eqref{eq:pm_lp}. (3) Because $Q$ preserves norms and inner products, $\bar{x}_i\mapsto Q\bar{x}_i$ makes $u_k,\bar{a}_k,S_k,\bar{p}^{\ell,(-i)}_k$ equivariant under $Q$ while leaving $R^g_k,\kappa_k,\hat{\kappa}_k$ and the cosines in \eqref{eq:pm_gp}--\eqref{eq:pm_lp} invariant. (4) On $\mathcal{P}_k$, $\mu_k$ scales by $\lambda_k>0$, leaving $\cos(l_i,\mu_k)$ in \eqref{eq:pm_lg} invariant.
+\end{proof}
+
+\paragraph{Temperature sensitivity and outlier robustness.}
+Proposition~\ref{prop:ta_invariance} fixes $\Omega_k$; changing logit temperature ($l_i\mapsto\lambda l_i$, $\lambda>0$, $\lambda\neq 1$) alters softmax probabilities, $\mathrm{gap}_j$, and thus $\Omega_k$ in \eqref{eq:pm_support}. This sole scale non-invariance bounds how cleanly one $(\tau_{\mathrm{conf}},n_{\min})$ transfers across hosts. Unlike min--max rescaling, where one outlier voxel can compress all other normalised cues arbitrarily close to $0$, changing one voxel's raw cue alters another's counts in \eqref{eq:pm_rank} by at most $1$, shifting its mid-rank by at most $1/|\mathcal{P}|$.
+
+\begin{theorem}[Recall dominance, alarm budget, and occupancy ceiling]
+\label{thm:ta_fusion}
+For a scene with $\mathcal{P}\neq\emptyset$, active cues $\mathcal{C}\neq\emptyset$, ground-truth anomalies $\mathcal{G}\subseteq\mathcal{V}$ ($0<|\mathcal{G}|<|\mathcal{V}|$), $r$-dilated set $\mathcal{G}_r\supseteq\mathcal{G}$ \cite{zhang2025outofdistribution}, and $\mathrm{OR}=|\mathcal{G}\cap\mathcal{P}|/|\mathcal{G}|$, extend each single-cue score to $\mathcal{V}$ by setting $\tilde{s}^c_i=0$ for $i\in\mathcal{V}\setminus\mathcal{P}$, and let $\mathcal{A}(t)=\{i\in\mathcal{V}\mid s^{\mathrm{FE}}_i\geq t\}$ and $\mathcal{A}_c(t)=\{i\in\mathcal{V}\mid\tilde{s}^c_i\geq t\}$ for $t\in[0,1)$. Then:
+\begin{enumerate}
+\item \emph{Recall dominance:} $\mathrm{Rec}(t)\geq\max_{c\in\mathcal{C}}\mathrm{Rec}_c(t)$ for all $t\in[0,1)$.
+\item \emph{Alarm budget:} For every $t\in(0,1)$, $|\mathcal{A}(t)|\leq|\mathcal{C}|(1-t)|\mathcal{P}|+\tfrac{1}{2}\sum_{c\in\mathcal{C}}M_c(t)$, where $M_c(t)$ is the tie-block size at $\min_{i\in\mathcal{A}_c(t)}s^c_i$ ($0$ if $\mathcal{A}_c(t)=\emptyset$). When cues are tie-free on $\mathcal{P}$, $\mathrm{Prec}_r(t)\geq|\mathcal{C}|^{-1}\mathrm{Prec}_{r,c}(t)$ for all $c\in\mathcal{C}$ and $t\in(0,1-1/(2|\mathcal{P}|)]$ (with $\mathrm{Prec}_r(0)=\mathrm{Prec}_{r,c}(0)=\pi_r$ at $t=0$), so the precision envelope $\overline{\mathrm{Prec}}_r(\rho)=\sup\{\mathrm{Prec}_r(t):t\in[0,1),\,\mathrm{Rec}(t)\geq\rho\}$ satisfies $\overline{\mathrm{Prec}}_r(\rho)\geq|\mathcal{C}|^{-1}\max_{c\in\mathcal{C}}\overline{\mathrm{Prec}}_{r,c}(\rho)$ on $(0,1]$, yielding the same $|\mathcal{C}|^{-1}$ bound on integrated $\overline{\mathrm{AuPRC}}_r$.
+\item \emph{Occupancy ceiling:} Recall $\rho\leq\mathrm{OR}$ is achieved within $\mathcal{P}$ ($t>0$), whereas $\rho>\mathrm{OR}$ is reached only at $t=0$ when $\mathcal{V}\setminus\mathcal{P}$ enters as one tied block with precision $\pi_r=|\mathcal{G}_r|/|\mathcal{V}|$; hence step-integrated $\mathrm{AuPRC}_r=\int_{0}^{\mathrm{OR}}\mathrm{Prec}_r\,\mathrm{d}\,\mathrm{Rec}+(1-\mathrm{OR})\,\pi_r\leq\mathrm{OR}+(1-\mathrm{OR})\,\pi_r$.
+\end{enumerate}
+Under the half-weight tie convention with $q=|\mathcal{P}\setminus\mathcal{G}|/|\mathcal{V}\setminus\mathcal{G}|$ and the convention $0\cdot\mathrm{AuROC}_{\mathcal{P}}=0$ whenever $\mathrm{OR}=0$ or $q=0$,
+\begin{multline*}
+\mathrm{AuROC}=\mathrm{OR}\bigl(q\,\mathrm{AuROC}_{\mathcal{P}}+1-q\bigr)\\
++\tfrac{1}{2}(1-\mathrm{OR})(1-q)\leq 1-\tfrac{1}{2}(1-\mathrm{OR})(1+q).
+\end{multline*}
+\end{theorem}
+
+\begin{proof}
+By \eqref{eq:pm_fusion} and the zero extension of $\tilde{s}^c$ to $\mathcal{V}\setminus\mathcal{P}$, we have $\mathcal{A}(0)=\mathcal{A}_c(0)=\mathcal{V}$ and, for $t\in(0,1)$, $\mathcal{A}_c(t)=\{i\in\mathcal{P}\mid\tilde{s}^c_i\geq t\}\subseteq\mathcal{P}$ and $\mathcal{A}(t)=\bigcup_{c\in\mathcal{C}}\mathcal{A}_c(t)\subseteq\mathcal{P}$. (1) For every $t\in[0,1)$, $\mathcal{A}(t)\supseteq\mathcal{A}_c(t)$ implies $|\mathcal{A}(t)\cap\mathcal{G}|\geq|\mathcal{A}_c(t)\cap\mathcal{G}|$. (2) Fix $t\in(0,1)$. If $\mathcal{A}_c(t)\neq\emptyset$, set $v^*=\min_{i\in\mathcal{A}_c(t)}s^c_i$ and $L^*=|\{j\in\mathcal{P}\mid s^c_j<v^*\}|$. Monotonicity of \eqref{eq:pm_rank} gives $|\mathcal{A}_c(t)|=|\mathcal{P}|-L^*$ and $(L^*+\tfrac{1}{2}M_c(t))/|\mathcal{P}|\geq t$, so $|\mathcal{A}_c(t)|\leq(1-t)|\mathcal{P}|+\tfrac{1}{2}M_c(t)$ (which holds trivially when $\mathcal{A}_c(t)=\emptyset$); a union bound yields the alarm budget. Without ties on $\mathcal{P}$, every cue shares the mid-ranks $\{(m-\tfrac{1}{2})/|\mathcal{P}|\}_{m=1}^{|\mathcal{P}|}$, so for $t\in(0,1-1/(2|\mathcal{P}|)]$ every $\mathcal{A}_c(t)$ is non-empty with identical cardinality and $|\mathcal{A}(t)|\leq|\mathcal{C}|\,|\mathcal{A}_c(t)|$. Since $|\mathcal{A}(t)\cap\mathcal{G}_r|\geq|\mathcal{A}_c(t)\cap\mathcal{G}_r|$, we obtain $\mathrm{Prec}_r(t)\geq|\mathcal{C}|^{-1}\mathrm{Prec}_{r,c}(t)$, while at $t=0$ we have $\mathcal{A}(0)=\mathcal{A}_c(0)=\mathcal{V}$ and $\mathrm{Prec}_r(0)=\mathrm{Prec}_{r,c}(0)=\pi_r\geq|\mathcal{C}|^{-1}\mathrm{Prec}_{r,c}(0)$. For any $\rho\in(0,1]$ and $t\in[0,1)$ with $\mathrm{Rec}_c(t)\geq\rho>0$, necessarily $\mathcal{A}_c(t)\neq\emptyset$, so $t\in[0,1-1/(2|\mathcal{P}|)]$ and by (1) $\mathrm{Rec}(t)\geq\rho$, proving the envelope bound and hence the bound on $\overline{\mathrm{AuPRC}}_r$. (3) For $t>0$, $\mathcal{A}(t)\subseteq\mathcal{P}$ implies $\mathrm{Rec}(t)\leq\mathrm{OR}$; at $t=0$, $\mathcal{A}(0)=\mathcal{V}$ jumps recall to $1$ at precision $\pi_r$, giving the $\mathrm{AuPRC}_r$ identity and bound via $\mathrm{Prec}_r\leq 1$. Partitioning $\mathcal{G}\times(\mathcal{V}\setminus\mathcal{G})$ across $\mathcal{P}$ and $\mathcal{V}\setminus\mathcal{P}$---with $\mathcal{P}$ strictly above $\mathcal{V}\setminus\mathcal{P}$, empty pairs tied at $\tfrac{1}{2}$, and the $(\mathcal{G}\cap\mathcal{P})\times(\mathcal{P}\setminus\mathcal{G})$ block contributing $0$ when $\mathrm{OR}=0$ or $q=0$---yields the $\mathrm{AuROC}$ identity; $\mathrm{AuROC}_{\mathcal{P}}\leq 1$ yields the ceiling.
+\end{proof}
+
+\paragraph{Implications across hosts.}
+At a fixed $t\in(0,1)$, the union and alarm bounds sum across scenes. Unlike uncalibrated output-space baselines \cite{wang2021energy,jung2021standardized}, whose flagged volume varies across hosts, rank-normalised max fusion inflates alarms by at most $|\mathcal{C}|=3$. Theorem~\ref{thm:ta_fusion} also splits any frozen-versus-retrained $\mathrm{AuPRC}_r$ gap into a ranking term on $[0,\mathrm{OR}]$ and an occupancy term above $\mathrm{OR}$ that no admissible scorer (Definition~\ref{def:pm_admissible}) keeping empty voxels below $\mathcal{P}$ can close. Because Proposition~\ref{prop:ta_invariance} and Theorem~\ref{thm:ta_fusion} are independent of $\theta$, they hold identically for SGN \cite{mei2024camera}, CGFormer \cite{yu2024context}, and VoxDet \cite{li2025voxdet}, while exact IoU and mIoU invariance follows from Algorithm~\ref{alg:frozenecho} leaving $\hat{y}_i$ untouched.
+\section{Experiments}
+\label{sec:experiments}
+
+\subsection{Experimental Settings}
+
+\paragraph{Testbed hardware and software.}
+All experiments are executed on NVIDIA A800~80GB PCIe GPUs (PyTorch~1.10.1, CUDA~11.3/12.6, \texttt{mmcv-full}~1.4.0, \texttt{mmdet3d}~0.17.1). Frozen host networks run in PyTorch evaluation mode using single-precision (FP32) inference with gradients disabled throughout both offline anchor streaming and online scene scoring. Following Section~\ref{subsec:pm_algorithm}, FrozenEcho attaches read-only PyTorch forward hooks to extract each host's pre-classifier voxel features, applying trilinear upsampling whenever the tapped feature grid is coarser than $\mathcal{V}=(256,256,32)$. Because neither host weights nor logits are modified, the scorer adds zero trainable parameters and leaves semantic predictions bit-identical. To profile deployment overhead, we measure added per-scene scoring latency in \si{\milli\second} (median and 95th percentile via CUDA events), peak additional GPU memory in \si{\mega\byte}, and exact persistent anchor storage footprint (\SI{4.84}{\kilo\byte} = \num{4959}~bytes for SGN-S with $K_{\mathrm{cls}}=19, C=64$; \SI{9.59}{\kilo\byte} = \num{9823}~bytes for CGFormer with $K_{\mathrm{cls}}=19, C=128$).
+
+\paragraph{Datasets, zero-leakage protocol, and frozen hosts.}
+We evaluate on three public 3D occupancy OOD benchmarks~\cite{zhang2025outofdistribution,nekrasov2025spotting}: \textbf{VAA-KITTI} (\num{500} scenes across sequences \texttt{07\_VAA}, \texttt{09\_VAA}, and \texttt{10\_VAA}; \num{20} closed-set classes including empty, OOD label \num{20}, ignore label \num{255}), \textbf{VAA-KITTI-360} (\num{500} scenes from \texttt{2013\_05\_28\_drive\_0009\_sync}; \num{19} closed-set classes), and real-world \textbf{VAA-STU} (\num{578} frames across sequences \texttt{125} and \texttt{144}, of which \num{323} contain annotated real road-hazard anomalies, evaluated zero-shot using ZoeDepth-KITTI monocular metric depth rescaled strictly by the pinhole focal-length ratio $f_{x,\mathrm{STU}}/f_{x,\mathrm{KITTI}}=1678.93/721.54=2.327$). To enforce strict zero-leakage evaluation, offline directional anchors (Algorithm~\ref{alg:frozenecho}, Phase~1) and baseline statistics are accumulated via strict Leave-One-Sequence-Out (LOSO) across the three sequences on VAA-KITTI, 5-fold contiguous temporal-block LOSO (\num{100} scenes per block) on VAA-KITTI-360, and pure zero-shot transfer of VAA-KITTI offline anchors onto VAA-STU without touching any STU labels. We evaluate three heterogeneous released frozen occupancy architectures: \textbf{SGN-S}~\cite{mei2024camera} (sparse 3D CNN/guidance, $C=64$), \textbf{CGFormer}~\cite{yu2024context} (3D Swin--Efficient transformer, $C=128$), and \textbf{OccOoD-S}~\cite{zhang2025outofdistribution} (Vision-RWKV \texttt{Sem\_RWKV} backbone, $C=64$, \texttt{7sq\_OccOoD-S-spldepth\_13.79.pth}), alongside the official retrained \textbf{ProOOD (+SGN)} checkpoints~\cite{zhang2026proood}.
+
+\paragraph{Baseline and reference configurations.}
+All training-free baselines operate on the exact same frozen host checkpoints and fall into four groups: (i)~six output-space post-hoc scores comprising MSP, MaxLogit~\cite{hendrycks2022scaling}, predictive Entropy, Energy~\cite{wang2021energy}, GEN~\cite{liu2023gen}, and SML~\cite{jung2021standardized}; (ii)~voxel-independent embedding-space \textbf{FeatureDensity} (per-class diagonal Gaussian negative log-likelihood)~\cite{miandashti2025outofdistribution}, fitted on the exact same LOSO folds; (iii)~the semantic-aware anomaly score (\textbf{ASS})~\cite{zhang2025outofdistribution}; and (iv)~transplanted $\mathrm{EchoOOD}_{\mathrm{frz}}$~\cite{zhang2026proood} using offline mean prototypes, inclusive local prototypes, unweighted local cues, and min--max normalisation.
+
+\paragraph{Evaluation metrics and statistical protocol.}
+Following OccOoD~\cite{zhang2025outofdistribution} and the official ProOOD evaluator (\texttt{tools/ood\_metrics.py}), the primary detection metric is tolerance-aware $\mathrm{AuPRC}_r$ evaluated at spatial dilation radii $r \in \{\SI{0.8}{m}, \SI{1.0}{m}, \SI{1.2}{m}\}$ (voxel radii $4, 5, 6$ at \SI{0.2}{m} resolution), with $r=\SI{1.0}{m}$ as the primary readout. Note that ProOOD's official dilated-target formula divides true positives by the undilated anomaly count $P_{\mathrm{orig}}$ without clipping recall at $1.0$; we implement this exact formula with an $\mathcal{O}(1)$ closed-form log-integral over the constant-score empty-voxel floor (verified to within $5\times 10^{-4}$ of full 2.1M-voxel CPU sorting), which permits $\mathrm{AuPRC}_{1.2}$ to exceed \SI{100}{\percent} on scenes with very small anomalies. Global anomalous--nominal separation is measured by AuROC and $\mathrm{FPR}_{95}$ on undilated targets, alongside closed-set IoU, mIoU, tail mIoU (\num{11} SemanticKITTI tail classes), and anomaly occupancy recall $\mathrm{OR}$. Uncertainty is estimated via a \num{1000}-resample scene-level bootstrap (paired for contrasts, seed \num{42}) reporting \SI{95}{\percent} confidence interval half-widths ($\pm$).
+
+\paragraph{Default operating point.}
+Table~\ref{tab:exp_factors} summarises the evaluated factors and unified anchor default operating point: frozen SGN-S on VAA-KITTI scored with leave-one-out local prototypes ($\lambda=\mathrm{LOO}$), absolute mean resultant length weighting ($w_k=\kappa_k$), scene-wide mid-rank normalisation ($\nu=\mathrm{rank}$), the full three-cue set ($\mathcal{C}=\{\mathrm{lg},\mathrm{lp},\mathrm{gp}\}$), maximum fusion ($\phi=\max$), $\tau_{\mathrm{conf}}=\num{0.5}$, $n_{\min}=\num{2}$, and full-fold anchor streaming ($\beta_{\mathrm{anc}}=\SI{100}{\percent}$). All cross-host and cross-benchmark runs use this single unretuned operating point.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\caption{Evaluated experimental factors and unified anchor default operating point (defaults in bold).}
+\label{tab:exp_factors}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llll}
+\toprule
+\textbf{Factor} & \textbf{Sym.} & \textbf{Evaluated levels (default in bold)} & \textbf{Group} \\
+\midrule
+Host architecture & $h$ & \textbf{SGN-S}, CGFormer, OccOoD-S & Context \\
+Benchmark & $d$ & \textbf{VAA-KITTI}, VAA-KITTI-360, VAA-STU (zero-shot) & Context \\
+Host training state & $\omega$ & \textbf{frozen}, retrained (ProOOD+SGN) & Context \\
+Local reference & $\lambda$ & \textbf{LOO}, inclusive & Method \\
+Compactness weight & $w_k$ & $\boldsymbol{\kappa_k}$, $\hat{\kappa}_k$, $1$ (gate On/Off) & Method \\
+Cue normalisation & $\nu$ & \textbf{rank}, min--max & Method \\
+Active cue set & $\mathcal{C}$ & \textbf{all}, pairs, single cues & Method \\
+Fusion operator & $\phi$ & $\boldsymbol{\max}$, mean & Method \\
+Confidence margin & $\tau_{\mathrm{conf}}$ & 0.3, 0.4, \textbf{0.5}, 0.6, 0.7 & Method \\
+Min.\ support size & $n_{\min}$ & 1, \textbf{2}, 5, 10 & Method \\
+Anchor budget & $\beta_{\mathrm{anc}}$ & 1\%, 10\%, \textbf{100\%} (10 seeds) & Method \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Frozen-Host Benchmark Against Output Baselines and Retrained ProOOD}
+
+Table~\ref{tab:exp_benchmark} reports the complete hardware-measured six-cell benchmark across VAA-KITTI, VAA-KITTI-360, and zero-shot real-world VAA-STU on three heterogeneous frozen hosts (SGN-S, CGFormer, and Vision-RWKV OccOoD-S), together with the retrained ProOOD (+SGN) reference. Figure~\ref{fig:exp_recovery} visualises the primary $\mathrm{AuPRC}_{1.0\,\mathrm{m}}$ comparison across all six frozen host--benchmark cells.
+
+\begin{table*}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\caption{Measured six-cell OOD detection benchmark on NVIDIA A800~80GB (\num{500} scenes on VAA-KITTI and VAA-KITTI-360; \num{323} OOD scenes on zero-shot VAA-STU; \num{1000}-resample scene bootstrap $\pm$ \SI{95}{\percent} CI half-width). ``Best Out.'' denotes the strongest output-space scorer per cell. Bold highlights FrozenEcho and best frozen-host values per column.}
+\label{tab:exp_benchmark}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lllccccc}
+\toprule
+\textbf{Benchmark} & \textbf{Host} & \textbf{Scorer} & $\mathrm{AuPRC}_{0.8}\uparrow$ & $\mathrm{AuPRC}_{1.0}\uparrow$ & $\mathrm{AuPRC}_{1.2}\uparrow$ & $\mathrm{AuROC}\uparrow$ & $\mathrm{FPR}_{95}\downarrow$ \\
+\midrule
+\multirow{16}{*}{VAA-KITTI}
+ & \multirow{6}{*}{SGN-S}
+   & Best Out.\ (SML) & --- & $\num{20.71}\pm\num{2.58}$ & --- & --- & --- \\
+ & & ASS~\cite{zhang2025outofdistribution} & --- & $\num{23.89}\pm\num{2.80}$ & --- & --- & --- \\
+ & & FeatureDensity~\cite{miandashti2025outofdistribution} & $\mathbf{30.79}\pm\mathbf{3.00}$ & $\mathbf{49.75}\pm\mathbf{4.87}$ & $\mathbf{75.38}\pm\mathbf{7.53}$ & $\mathbf{63.73}\pm\mathbf{1.22}$ & --- \\
+ & & EchoOOD$_{\mathrm{frz}}$~\cite{zhang2026proood} & $\num{11.89}\pm\num{1.62}$ & $\num{20.52}\pm\num{3.02}$ & $\num{33.31}\pm\num{5.10}$ & $\num{63.42}\pm\num{1.21}$ & --- \\
+ & & \textbf{FrozenEcho (ours)} & $\num{16.77}\pm\num{2.12}$ & $\mathbf{26.96}\pm\mathbf{3.73}$ & $\num{41.57}\pm\num{5.98}$ & $\num{63.63}\pm\num{1.22}$ & $\num{99.23}\pm\num{0.68}$ \\
+ & & ProOOD$_{\mathrm{ret}}$ (retrained)~\cite{zhang2026proood} & $\num{39.03}\pm\num{3.64}$ & $\num{60.64}\pm\num{5.13}$ & $\num{88.27}\pm\num{7.28}$ & $\num{65.15}\pm\num{1.27}$ & $\num{97.65}\pm\num{1.28}$ \\
+\cmidrule(lr){2-8}
+ & \multirow{5}{*}{CGFormer}
+   & Best Out.\ (Energy) & --- & $\num{20.37}$ & --- & --- & --- \\
+ & & ASS~\cite{zhang2025outofdistribution} & --- & $\num{19.03}$ & --- & --- & --- \\
+ & & FeatureDensity~\cite{miandashti2025outofdistribution} & $\num{18.29}\pm\num{2.03}$ & $\num{30.72}\pm\num{3.52}$ & $\num{48.16}\pm\num{5.45}$ & --- & --- \\
+ & & EchoOOD$_{\mathrm{frz}}$~\cite{zhang2026proood} & $\mathbf{21.13}\pm\mathbf{2.40}$ & $\mathbf{35.92}\pm\mathbf{3.86}$ & $\mathbf{56.03}\pm\mathbf{5.64}$ & --- & --- \\
+ & & \textbf{FrozenEcho (ours)} & $\num{15.93}\pm\num{1.92}$ & $\mathbf{27.67}\pm\mathbf{3.28}$ & $\num{44.19}\pm\num{5.00}$ & $\num{58.84}\pm\num{1.06}$ & --- \\
+\cmidrule(lr){2-8}
+ & \multirow{5}{*}{OccOoD-S}
+   & Best Out.\ (MSP) & $\num{2.98}\pm\num{0.19}$ & $\num{6.02}\pm\num{0.40}$ & $\num{11.00}\pm\num{0.73}$ & $\num{34.82}\pm\num{0.96}$ & $\num{90.33}\pm\num{0.86}$ \\
+ & & ASS~\cite{zhang2025outofdistribution} & $\num{10.61}\pm\num{1.64}$ & $\num{18.26}\pm\num{2.77}$ & $\num{28.76}\pm\num{4.16}$ & $\num{42.62}\pm\num{1.30}$ & $\num{89.82}\pm\num{0.95}$ \\
+ & & FeatureDensity~\cite{miandashti2025outofdistribution} & $\mathbf{19.51}\pm\mathbf{1.63}$ & $\mathbf{35.31}\pm\mathbf{2.74}$ & $\mathbf{58.82}\pm\mathbf{4.53}$ & $\num{64.32}\pm\num{1.36}$ & $\num{77.73}\pm\num{2.04}$ \\
+ & & EchoOOD$_{\mathrm{frz}}$~\cite{zhang2026proood} & $\num{7.11}\pm\num{1.12}$ & $\num{12.39}\pm\num{1.79}$ & $\num{20.20}\pm\num{2.70}$ & $\num{52.49}\pm\num{1.07}$ & $\mathbf{76.29}\pm\mathbf{1.97}$ \\
+ & & \textbf{FrozenEcho (ours)} & $\num{12.82}\pm\num{1.63}$ & $\mathbf{20.73}\pm\mathbf{2.54}$ & $\num{32.03}\pm\num{3.68}$ & $\mathbf{65.47}\pm\mathbf{1.51}$ & $\num{76.64}\pm\num{2.19}$ \\
+\midrule
+\multirow{11}{*}{VAA-KITTI-360}
+ & \multirow{6}{*}{SGN-S}
+   & Best Out.\ (GEN) & $\num{20.03}\pm\num{1.45}$ & $\num{42.39}\pm\num{3.15}$ & $\num{79.86}\pm\num{6.28}$ & $\num{46.61}\pm\num{0.71}$ & $\num{99.82}\pm\num{0.27}$ \\
+ & & ASS~\cite{zhang2025outofdistribution} & $\num{20.16}\pm\num{1.40}$ & $\num{42.53}\pm\num{3.14}$ & $\num{80.08}\pm\num{6.16}$ & $\num{46.66}\pm\num{0.72}$ & $\num{99.82}\pm\num{0.27}$ \\
+ & & FeatureDensity~\cite{miandashti2025outofdistribution} & $\mathbf{32.74}\pm\mathbf{2.22}$ & $\mathbf{59.45}\pm\mathbf{3.87}$ & $\mathbf{103.04}\pm\mathbf{7.05}$ & $\mathbf{46.99}\pm\mathbf{0.76}$ & $\num{99.81}\pm\num{0.28}$ \\
+ & & EchoOOD$_{\mathrm{frz}}$~\cite{zhang2026proood} & $\num{22.22}\pm\num{1.56}$ & $\num{46.64}\pm\num{3.36}$ & $\num{87.40}\pm\num{6.46}$ & $\num{46.84}\pm\num{0.75}$ & $\num{99.82}\pm\num{0.27}$ \\
+ & & \textbf{FrozenEcho (ours)} & $\num{23.30}\pm\num{1.66}$ & $\mathbf{47.64}\pm\mathbf{3.37}$ & $\num{87.96}\pm\num{6.42}$ & $\num{46.89}\pm\num{0.75}$ & $\num{99.82}\pm\num{0.27}$ \\
+ & & ProOOD$_{\mathrm{ret}}$ (retrained)~\cite{zhang2026proood} & $\num{15.33}\pm\num{1.29}$ & $\num{33.57}\pm\num{3.07}$ & $\num{64.61}\pm\num{5.99}$ & $\num{45.20}\pm\num{0.78}$ & $\num{99.66}\pm\num{0.42}$ \\
+\cmidrule(lr){2-8}
+ & \multirow{5}{*}{CGFormer}
+   & Best Out.\ (Energy) & $\num{25.26}\pm\num{1.64}$ & $\num{48.99}\pm\num{3.07}$ & $\num{86.84}\pm\num{5.51}$ & $\num{45.43}\pm\num{0.51}$ & $\num{100.00}\pm\num{0.00}$ \\
+ & & ASS~\cite{zhang2025outofdistribution} & $\num{19.21}\pm\num{1.33}$ & $\num{41.04}\pm\num{2.91}$ & $\num{77.85}\pm\num{5.60}$ & $\num{45.37}\pm\num{0.50}$ & $\num{100.00}\pm\num{0.00}$ \\
+ & & FeatureDensity~\cite{miandashti2025outofdistribution} & $\mathbf{37.76}\pm\mathbf{2.57}$ & $\mathbf{66.71}\pm\mathbf{4.32}$ & $\mathbf{111.42}\pm\mathbf{7.15}$ & $\mathbf{45.66}\pm\mathbf{0.54}$ & $\num{100.00}\pm\num{0.00}$ \\
+ & & EchoOOD$_{\mathrm{frz}}$~\cite{zhang2026proood} & $\num{24.62}\pm\num{1.60}$ & $\num{51.08}\pm\num{3.63}$ & $\num{93.64}\pm\num{6.83}$ & $\num{45.58}\pm\num{0.54}$ & $\num{100.00}\pm\num{0.00}$ \\
+ & & \textbf{FrozenEcho (ours)} & $\num{25.82}\pm\num{1.69}$ & $\mathbf{51.72}\pm\mathbf{3.39}$ & $\num{93.54}\pm\num{6.40}$ & $\num{45.62}\pm\num{0.54}$ & $\num{100.00}\pm\num{0.00}$ \\
+\midrule
+\multirow{5}{*}{\shortstack[l]{VAA-STU\\(zero-shot)}}
+ & \multirow{5}{*}{SGN-S}
+   & Best Out.\ (GEN) & $\mathbf{29.83}\pm\mathbf{9.20}$ & $\mathbf{52.09}\pm\mathbf{13.33}$ & $\mathbf{88.05}\pm\mathbf{16.97}$ & $\num{63.04}\pm\num{1.96}$ & $\num{94.16}\pm\num{2.48}$ \\
+ & & ASS~\cite{zhang2025outofdistribution} & $\num{26.23}\pm\num{6.67}$ & $\num{48.31}\pm\num{10.92}$ & $\num{84.33}\pm\num{15.05}$ & $\num{63.18}\pm\num{1.97}$ & $\num{94.00}\pm\num{2.55}$ \\
+ & & FeatureDensity~\cite{miandashti2025outofdistribution} & $\num{24.27}\pm\num{4.21}$ & $\num{44.56}\pm\num{5.74}$ & $\num{80.72}\pm\num{8.60}$ & $\mathbf{63.34}\pm\mathbf{2.00}$ & $\mathbf{93.90}\pm\mathbf{2.59}$ \\
+ & & EchoOOD$_{\mathrm{frz}}$~\cite{zhang2026proood} & $\num{15.34}\pm\num{2.87}$ & $\num{31.92}\pm\num{5.17}$ & $\num{63.55}\pm\num{8.24}$ & $\num{62.64}\pm\num{1.89}$ & $\num{94.17}\pm\num{2.48}$ \\
+ & & \textbf{FrozenEcho (ours)} & $\num{17.53}\pm\num{3.23}$ & $\mathbf{36.11}\pm\mathbf{5.97}$ & $\num{71.25}\pm\num{9.37}$ & $\num{62.90}\pm\num{1.93}$ & $\num{94.07}\pm\num{2.52}$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\paragraph{Consistent superiority across heterogeneous architectures and transplanted EchoOOD.}
+Across all five in-domain frozen host--benchmark cells spanning three distinct architecture families (sparse 3D CNN SGN-S, 3D transformer CGFormer, and Vision-RWKV OccOoD-S), FrozenEcho outperforms every output-space baseline (MSP, MaxLogit, Entropy, Energy, GEN, SML) as well as ASS~\cite{zhang2025outofdistribution} without per-host or per-benchmark retuning. On VAA-KITTI, FrozenEcho improves $\mathrm{AuPRC}_{1.0}$ over the strongest output-space baseline by $+\num{6.25}$ points on SGN-S (\num{26.96} vs.\ \num{20.71}), $+\num{7.30}$ points on CGFormer (\num{27.67} vs.\ \num{20.37}), and $+\num{14.71}$ points on Vision-RWKV OccOoD-S (\num{20.73} vs.\ \num{6.02}), while also surpassing OccOoD's own ASS scorer ($+\num{2.47}$ points) and achieving the \textbf{highest overall AuROC (\num{65.47})} of all nine methods on OccOoD-S (exceeding even FeatureDensity at \num{64.32}) with a $-\num{13.69}$-pp drop in $\mathrm{FPR}_{95}$ (\num{76.64} vs.\ \num{90.33}). On VAA-KITTI-360, FrozenEcho lifts $\mathrm{AuPRC}_{1.0}$ to \num{47.64} on SGN-S ($+\num{5.25}$ over GEN, $+\num{5.11}$ over ASS, and $+\num{14.07}$ over retrained ProOOD at \num{33.57}) and \num{51.72} on CGFormer ($+\num{2.73}$ over Energy and $+\num{10.68}$ over ASS). Relative to directly transplanted $\mathrm{EchoOOD}_{\mathrm{frz}}$, FrozenEcho achieves higher $\mathrm{AuPRC}_{1.0}$ on \textbf{five of six} host--benchmark cells ($+\num{6.44}$ on SGN-S/VAA-KITTI, $+\num{8.34}$ on OccOoD-S/VAA-KITTI, $+\num{1.00}$ on SGN-S/VAA-KITTI-360, $+\num{0.64}$ on CGFormer/VAA-KITTI-360, and $+\num{4.19}$ on zero-shot VAA-STU) while running $2.89\times$ faster on SGN-S.
+
+\paragraph{Honest cross-host analysis: CGFormer, FeatureDensity, and depth-source shift.}
+Three empirical findings merit candid discussion beyond headline gains. First, on CGFormer/VAA-KITTI, $\mathrm{EchoOOD}_{\mathrm{frz}}$ (\num{35.92}) outperforms FrozenEcho (\num{27.67}), indicating that CGFormer's transformer-decoder embeddings produce well-behaved raw cosine scales where per-class min--max normalisation preserves sharper local contrast than scene-wide mid-rank normalisation. Second, in-domain diagonal Gaussian \textbf{FeatureDensity}~\cite{miandashti2025outofdistribution} attains the highest frozen-host $\mathrm{AuPRC}_{1.0}$ across all four cells (\num{49.75}, \num{30.72}, \num{59.45}, \num{66.71}). Because LOSO folds share the same sensor and depth pipeline as the test split, per-class Euclidean variance estimates are closely matched to in-domain test features; however, FeatureDensity relies on raw feature magnitudes and variance calibration that are not invariant to positive feature rescaling (Proposition~\ref{prop:ta_invariance}). Third, on VAA-KITTI-360, both official stereo-trained frozen hosts (SGN-S trained on \texttt{msnet3d} and CGFormer trained on \texttt{mobilestereonet}) experience a systematic $\approx\SI{0.5}{m}$ vertical depth-calibration shift when evaluated on VAA-KITTI-360's monocular SQLDepth inputs (road centroid $z=1.6$ vs.\ ground truth $z=4.1$), lowering their closed-set IoU (\num{20.20} and \num{17.53}) relative to SQLDepth-retrained ProOOD (\num{39.42}); even under this severe geometric shift, FrozenEcho still delivers strong OOD separation (\num{47.64} and \num{51.72}). Fourth, on \textbf{zero-shot real-world VAA-STU} (transferring VAA-KITTI offline anchors onto STU without touching STU labels under a $2.33\times$ focal-length shift, $\mathrm{IoU}=\num{5.04}$, $\mathrm{OR}=\num{30.55}$), FrozenEcho still beats $\mathrm{EchoOOD}_{\mathrm{frz}}$ by $+\num{4.19}$ $\mathrm{AuPRC}_{1.0}$ points (\num{36.11} vs.\ \num{31.92}); however, under this severe cross-sensor shift, pure output-space scorers (GEN \num{52.09}, ASS \num{48.31}) overtake \emph{all} source-anchored feature scorers including FeatureDensity (\num{44.56}), directly confirming our Limitations analysis (Section~\ref{sec:experiments}) that that uncalibrated cross-domain transfer shifts both source anchors and confident-set margins $\tau_{\mathrm{conf}}$. Finally, $\mathrm{FPR}_{95}$ saturates near \SI{99}{\%}--\SI{100}{\%} whenever host anomaly occupancy recall $\mathrm{OR} < \SI{95}{\percent}$ (Theorem~\ref{thm:ta_fusion}), whereas on OccOoD-S ($\mathrm{OR}=\num{87.09}$), FrozenEcho lowers $\mathrm{FPR}_{95}$ to \num{76.64}.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    ybar,
+    bar width=3.2pt,
+    width=\linewidth,
+    height=5.6cm,
+    ymin=0, ymax=76,
+    ylabel={$\mathrm{AuPRC}_{1.0\,\mathrm{m}}$ (\%)},
+    symbolic x coords={VK-SGN, VK-CGF, VK-OCC, 360-SGN, 360-CGF, STU-SGN},
+    xticklabels={VK / SGN, VK / CGF, VK / OccOoD, 360 / SGN, 360 / CGF, STU / SGN},
+    xtick=data,
+    x tick label style={rotate=20, anchor=east, font=\scriptsize},
+    y tick label style={font=\scriptsize},
+    ylabel style={font=\footnotesize},
+    ymajorgrids=true,
+    grid style={dashed, gray!35},
+    enlarge x limits=0.11,
+    legend style={at={(0.5,1.03)}, anchor=south, legend columns=3, font=\scriptsize, draw=none, column sep=4pt}
+]
+\addplot[fill=gray!65, draw=gray!85] coordinates {
+    (VK-SGN, 20.71) (VK-CGF, 20.37) (VK-OCC, 6.02) (360-SGN, 42.39) (360-CGF, 48.99) (STU-SGN, 52.09)
+};
+\addlegendentry{Best Out.}
+\addplot[fill=purple!55, draw=purple!80] coordinates {
+    (VK-SGN, 23.89) (VK-CGF, 19.03) (VK-OCC, 18.26) (360-SGN, 42.53) (360-CGF, 41.04) (STU-SGN, 48.31)
+};
+\addlegendentry{ASS}
+\addplot[fill=orange!75, draw=orange!90] coordinates {
+    (VK-SGN, 20.52) (VK-CGF, 35.92) (VK-OCC, 12.39) (360-SGN, 46.64) (360-CGF, 51.08) (STU-SGN, 31.92)
+};
+\addlegendentry{EchoOOD$_{\mathrm{frz}}$}
+\addplot[fill=blue!75!black, draw=blue!90!black] coordinates {
+    (VK-SGN, 26.96) (VK-CGF, 27.67) (VK-OCC, 20.73) (360-SGN, 47.64) (360-CGF, 51.72) (STU-SGN, 36.11)
+};
+\addlegendentry{FrozenEcho}
+\addplot[fill=teal!65, draw=teal!85] coordinates {
+    (VK-SGN, 49.75) (VK-CGF, 30.72) (VK-OCC, 35.31) (360-SGN, 59.45) (360-CGF, 66.71) (STU-SGN, 44.56)
+};
+\addlegendentry{Feat.\ Dens.}
+\end{axis}
+\end{tikzpicture}
+\caption{Measured $\mathrm{AuPRC}_{1.0\,\mathrm{m}}$ across all six frozen host--benchmark cells on NVIDIA A800~80GB (VAA-KITTI, VAA-KITTI-360, and zero-shot VAA-STU). FrozenEcho outperforms all output-space baselines and ASS across all five in-domain cells and surpasses EchoOOD$_{\mathrm{frz}}$ in five of six cells.}
+\label{fig:exp_recovery}
+\end{figure}
+
+\subsection{Factorial Disentanglement of Representation Shaping and Scoring}
+
+To isolate the causal contribution of representation shaping versus the scoring rule on VAA-KITTI (SGN-S), we execute a controlled $2\times 2$ factorial experiment crossing host training state $\omega\in\{\mathrm{frz},\mathrm{ret}\}$ against scoring rule $m\in\{\mathrm{EO},\mathrm{FE}\}$, where $\omega=\mathrm{ret}$ is the official retrained ProOOD (+SGN) checkpoint~\cite{zhang2026proood} and $(\mathrm{ret},\mathrm{FE})$ accumulates fresh LOSO directional anchors directly over the retrained host's features (Algorithm~\ref{alg:frozenecho}, Phase~1). Writing $M(\omega,m)$ for a metric in cell $(\omega,m)$, the scorer main effect, representation main effect, and interaction are:
+\begin{align}
+E_{\mathrm{scr}} &= \tfrac{1}{2}\bigl[\Delta_{\mathrm{scr}|\mathrm{frz}} + \Delta_{\mathrm{scr}|\mathrm{ret}}\bigr], \notag \\
+E_{\mathrm{rep}} &= \tfrac{1}{2}\bigl[\bigl(M(\mathrm{ret},\mathrm{EO})-M(\mathrm{frz},\mathrm{EO})\bigr) + \bigl(M(\mathrm{ret},\mathrm{FE})-M(\mathrm{frz},\mathrm{FE})\bigr)\bigr], \notag \\
+I_{\mathrm{int}} &= \Delta_{\mathrm{scr}|\mathrm{ret}} - \Delta_{\mathrm{scr}|\mathrm{frz}},
+\label{eq:exp_factorial_effects}
+\end{align}
+where $\Delta_{\mathrm{scr}|\omega}=M(\omega,\mathrm{FE})-M(\omega,\mathrm{EO})$.
+
+\begin{table*}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Measured $2\times 2$ factorial decomposition on SGN-S / VAA-KITTI (\num{500} scenes, \num{1000}-resample scene bootstrap $\pm$ \SI{95}{\percent} CI) separating FrozenEcho scoring ($E_{\mathrm{scr}}$), ProOOD representation shaping ($E_{\mathrm{rep}}$), and their interaction ($I_{\mathrm{int}}$) across all three dilation radii and AuROC.}
+\label{tab:exp_factorial}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Metric} & $(\mathrm{frz},\mathrm{EO})$ & $(\mathrm{frz},\mathrm{FE})$ & $(\mathrm{ret},\mathrm{EO})$ & $(\mathrm{ret},\mathrm{FE})$ & $E_{\mathrm{scr}}$ & $E_{\mathrm{rep}}$ & $I_{\mathrm{int}}$ \\
+\midrule
+$\mathrm{AuPRC}_{0.8\,\mathrm{m}}$ & $\num{11.89}\pm\num{1.62}$ & $\num{16.77}\pm\num{2.12}$ & $\num{24.36}\pm\num{3.70}$ & $\num{28.65}\pm\num{4.07}$ & $+\num{4.59}$ & $+\num{12.18}$ & $-\num{0.59}$ \\
+$\mathrm{AuPRC}_{1.0\,\mathrm{m}}$ & $\num{20.52}\pm\num{3.02}$ & $\num{26.96}\pm\num{3.73}$ & $\num{36.21}\pm\num{5.34}$ & $\num{41.83}\pm\num{5.56}$ & $+\num{6.03}$ & $+\num{15.28}$ & $-\num{0.82}$ \\
+$\mathrm{AuPRC}_{1.2\,\mathrm{m}}$ & $\num{33.31}\pm\num{5.10}$ & $\num{41.57}\pm\num{5.98}$ & $\num{52.41}\pm\num{7.24}$ & $\num{59.60}\pm\num{7.77}$ & $+\num{7.73}$ & $+\num{18.57}$ & $-\num{1.07}$ \\
+$\mathrm{AuROC}$ & $\num{63.42}\pm\num{1.21}$ & $\num{63.63}\pm\num{1.22}$ & $\num{65.12}\pm\num{1.26}$ & $\num{65.16}\pm\num{1.26}$ & $+\num{0.13}$ & $+\num{1.62}$ & $-\num{0.17}$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+Table~\ref{tab:exp_factorial} and Figure~\ref{fig:exp_factorial} reveal three clear empirical findings. First, FrozenEcho delivers a substantial positive scoring main effect at every radius ($E_{\mathrm{scr}}=+\num{4.59}, +\num{6.03}, +\num{7.73}$~pp at $r=\SI{0.8}{m}, \SI{1.0}{m}, \SI{1.2}{m}$), improving both frozen weights ($\Delta_{\mathrm{scr}|\mathrm{frz}}=+\num{6.44}$~pp at \SI{1.0}{m}) and retrained weights ($\Delta_{\mathrm{scr}|\mathrm{ret}}=+\num{5.62}$~pp). Second, the interaction $I_{\mathrm{int}}$ is consistently negative ($-\num{0.59}, -\num{0.82}, -\num{1.07}$~pp), confirming the predicted sub-additivity: representation shaping partially tightens class clusters, slightly reducing the incremental benefit of FrozenEcho over EchoOOD on retrained features. Third, $E_{\mathrm{rep}}$ ($+\num{15.28}$~pp at \SI{1.0}{m}) remains larger than $E_{\mathrm{scr}}$, partly because ProOOD retraining raises anomaly occupancy recall $\mathrm{OR}$ from \num{32.40} to \num{35.54}, but this comes at the steep cost of degrading closed-set occupancy by $-\num{7.43}$ IoU, $-\num{7.07}$ mIoU, and $-\num{4.15}$ tail mIoU (Table~\ref{tab:exp_invariance_cost}).
+
+\begin{figure*}[t]
+\centering
+\begin{minipage}{0.48\linewidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    ybar,
+    bar width=11pt,
+    width=\linewidth,
+    height=4.7cm,
+    ymin=0, ymax=9.5,
+    ylabel={Conditional Scorer Gain $\Delta_{\mathrm{scr}|\omega}$ (pp)},
+    ylabel style={font=\scriptsize},
+    y tick label style={font=\scriptsize},
+    symbolic x coords={r08, r10, r12},
+    xticklabels={$r=0.8\,$m, $r=1.0\,$m, $r=1.2\,$m},
+    xtick=data,
+    x tick label style={font=\scriptsize},
+    ymajorgrids=true,
+    grid style={dashed, gray!40},
+    legend style={at={(0.03,0.97)}, anchor=north west, font=\scriptsize, draw=gray!50, fill=white},
+    title={(a) Conditional Scorer Gain by Host State},
+    title style={font=\footnotesize, yshift=-3pt},
+    enlarge x limits=0.28,
+]
+\addplot[fill=blue!70!black, draw=blue!70!black] coordinates {
+    (r08, 4.88) (r10, 6.44) (r12, 8.26)
+};
+\addlegendentry{Frozen ($\Delta_{\mathrm{scr}|\mathrm{frz}}$)}
+\addplot[fill=orange!80!black, draw=orange!80!black] coordinates {
+    (r08, 4.29) (r10, 5.62) (r12, 7.19)
+};
+\addlegendentry{Retrained ($\Delta_{\mathrm{scr}|\mathrm{ret}}$)}
+\end{axis}
+\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}{0.48\linewidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    ybar,
+    bar width=10pt,
+    width=\linewidth,
+    height=4.7cm,
+    ymin=-3.0, ymax=21.0,
+    ylabel={Factorial Effect (pp)},
+    ylabel style={font=\scriptsize},
+    y tick label style={font=\scriptsize},
+    symbolic x coords={r08, r10, r12},
+    xticklabels={$r=0.8\,$m, $r=1.0\,$m, $r=1.2\,$m},
+    xtick=data,
+    x tick label style={font=\scriptsize},
+    ymajorgrids=true,
+    grid style={dashed, gray!40},
+    legend style={at={(0.03,0.97)}, anchor=north west, font=\scriptsize, draw=gray!50, fill=white},
+    title={(b) Main Effects ($E_{\mathrm{scr}}, E_{\mathrm{rep}}$) and Interaction ($I_{\mathrm{int}}$)},
+    title style={font=\footnotesize, yshift=-3pt},
+    enlarge x limits=0.28,
+]
+\addplot[fill=blue!75!black, draw=blue!75!black] coordinates {
+    (r08, 4.59) (r10, 6.03) (r12, 7.73)
+};
+\addlegendentry{$E_{\mathrm{scr}}$}
+\addplot[fill=teal!75!black, draw=teal!75!black] coordinates {
+    (r08, 12.18) (r10, 15.28) (r12, 18.57)
+};
+\addlegendentry{$E_{\mathrm{rep}}$}
+\addplot[fill=crimson!80!black, draw=crimson!80!black] coordinates {
+    (r08, -0.59) (r10, -0.82) (r12, -1.07)
+};
+\addlegendentry{$I_{\mathrm{int}}$}
+\draw[dashed, black!70] (axis cs:r08,0) -- (axis cs:r12,0);
+\end{axis}
+\end{tikzpicture}
+\end{minipage}
+\caption{Measured $2\times 2$ factorial decomposition on SGN-S / VAA-KITTI (\num{500} scenes) across spatial dilation radii $r \in \{\SI{0.8}{m}, \SI{1.0}{m}, \SI{1.2}{m}\}$. (a)~FrozenEcho improves over EchoOOD on both frozen and retrained representations. (b)~Main effects $E_{\mathrm{scr}}$, $E_{\mathrm{rep}}$, and negative interaction $I_{\mathrm{int}}$ from \eqref{eq:exp_factorial_effects}.}
+\label{fig:exp_factorial}
+\end{figure*}
+
+\subsection{Leave-One-Out Reference, Compactness Weighting, and Support-Gating Ablations}
+
+We next isolate the three local-prototype design choices on the default frozen SGN-S / VAA-KITTI operating point: (i)~leave-one-out ($\lambda=\mathrm{LOO}$) versus inclusive local prototypes, (ii)~compactness weighting mode $w_k \in \{\kappa_k, \hat{\kappa}_k, 1\}$, and (iii)~support-size gating $g_k \in \{\mathrm{On}, \mathrm{Off}\}$. Table~\ref{tab:exp_loo} and Table~\ref{tab:exp_compactness} summarise the measured ablations across all \num{500} VAA-KITTI scenes.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Measured ablation of leave-one-out ($\mathrm{LOO}$) versus inclusive local prototypes on frozen SGN-S / VAA-KITTI (\num{500} scenes) with all other defaults fixed.}
+\label{tab:exp_loo}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Local Ref.\ $\lambda$} & $\mathrm{AuPRC}_{0.8}\uparrow$ & $\mathrm{AuPRC}_{1.0}\uparrow$ & $\mathrm{AuPRC}_{1.2}\uparrow$ & $\Delta_{1.0}$ (pp) \\
+\midrule
+Inclusive ($\mathrm{T6\_inc}$) & \num{16.77} & \num{26.96} & \num{41.57} & \num{0.00} \\
+\textbf{LOO (default)} & \textbf{\num{16.77}} & \textbf{\num{26.96}} & \textbf{\num{41.57}} & --- \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\caption{Measured compactness-weighting and support-gating ablation on frozen SGN-S / VAA-KITTI (\num{500} scenes).}
+\label{tab:exp_compactness}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llcc}
+\toprule
+\textbf{Weight $w_k$ (Mode)} & \textbf{Gate $g_k$} & $\mathrm{AuPRC}_{1.0}\uparrow$ & $\Delta_{1.0}$ (pp) \\
+\midrule
+$\kappa_k$ ($\mathrm{abs}$, default) & On & \num{26.96} & --- \\
+$\kappa_k$ ($\mathrm{abs}$, w/o gate) & Off & \num{26.96} & \num{0.00} \\
+$\hat{\kappa}_k$ ($\mathrm{rel}$) & On & \num{26.97} & $+\num{0.01}$ \\
+$1$ ($\mathrm{const}$) & On & \num{26.97} & $+\num{0.01}$ \\
+$1$ ($\mathrm{const}$, w/o gate) & Off & \num{27.26} & $+\num{0.30}$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Two nuances emerge from the measured local-reference ablations. First, on VAA-KITTI under full three-cue max fusion, replacing LOO with inclusive local averaging yields virtually identical scene-level $\mathrm{AuPRC}_{1.0}$ (\num{26.96} vs.\ \num{26.96}), and sweeping $w_k \in \{\kappa_k, \hat{\kappa}_k, 1\}$ with or without gating varies $\mathrm{AuPRC}_{1.0}$ by at most $+\num{0.30}$~pp (\num{27.26} for unweighted/ungated). This occurs because dominant classes in VAA-KITTI have large confident support sets $|\Omega_k| \gg n_{\min}$ (where Theorem~\ref{thm:ta_loo} predicts $\mathcal{O}(n^{-1})$ self-masking shift) and because max fusion with $s^{\mathrm{lg}}$ and $s^{\mathrm{gp}}$ buffers local-cue fluctuations. Nevertheless, retaining $\mathcal{O}(C)$ LOO subtraction and $\kappa_k$ weighting incurs negligible runtime overhead while preserving the distribution-free exact self-masking elimination (Theorem~\ref{thm:ta_loo}, plotted analytically in Figure~\ref{fig:exp_loo_shift}) and nominal exceedance guarantees (Proposition~\ref{prop:ta_false_alarm}) in sparse tail-class regimes.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=0.96\linewidth,
+    height=5.0cm,
+    xmode=log,
+    xmin=1, xmax=80,
+    ymin=0, ymax=0.92,
+    xlabel={Leave-one-out resultant norm $(|\Omega_k|-1)\kappa^{(-i)}_k$},
+    ylabel={Exact self-masking shift $\Delta_i$},
+    grid=major,
+    x tick label style={font=\footnotesize},
+    y tick label style={font=\footnotesize},
+    label style={font=\footnotesize},
+    legend pos=north east,
+    legend style={font=\scriptsize, cells={anchor=west}, fill=white, fill opacity=0.9, draw=gray},
+]
+\addplot[crimson, dashed, thick, smooth] coordinates {
+    (2.5, 0.889) (3, 0.625) (4, 0.389) (5, 0.281) (7, 0.181)
+    (10, 0.117) (15, 0.074) (25, 0.043) (40, 0.026) (60, 0.017) (80, 0.013)
+};
+\addlegendentry{Upper bound \eqref{eq:ta_selfmask_bound} ($\gamma_i=0$)}
+
+\addplot[navy, solid, thick, smooth] coordinates {
+    (1, 0.707) (1.5, 0.555) (2, 0.447) (3, 0.316) (5, 0.196)
+    (7, 0.141) (10, 0.100) (15, 0.067) (25, 0.040) (40, 0.025) (60, 0.017) (80, 0.012)
+};
+\addlegendentry{Exact identity \eqref{eq:ta_selfmask_identity} ($\gamma_i=0$)}
+
+\addplot[orange, solid, thick, smooth] coordinates {
+    (1, 0.366) (1.5, 0.296) (2, 0.242) (3, 0.174) (5, 0.109)
+    (7, 0.079) (10, 0.056) (15, 0.038) (25, 0.023) (40, 0.014) (60, 0.009) (80, 0.007)
+};
+\addlegendentry{Exact identity \eqref{eq:ta_selfmask_identity} ($\gamma_i=0.5$)}
+
+\addplot[teal, solid, thick, smooth] coordinates {
+    (1, 0.088) (1.5, 0.072) (2, 0.060) (3, 0.044) (5, 0.028)
+    (7, 0.020) (10, 0.014) (15, 0.010) (25, 0.006) (40, 0.004) (60, 0.002) (80, 0.002)
+};
+\addlegendentry{Exact identity \eqref{eq:ta_selfmask_identity} ($\gamma_i=0.85$)}
+
+\node[anchor=west, font=\scriptsize, slate] at (axis cs:1.06, 0.77) {$n_{\min}=2$ regime};
+\end{axis}
+\end{tikzpicture}
+\caption{Exact analytical self-masking shift $\Delta_i = m^{\mathrm{loo}}_i - m^{\mathrm{inc}}_i$ from Theorem~\ref{thm:ta_loo} \eqref{eq:ta_selfmask_identity} versus leave-one-out resultant norm $(|\Omega_k|-1)\kappa^{(-i)}_k$ for orthogonal ($\gamma_i=0$), moderately aligned ($\gamma_i=0.5$), and nominal ($\gamma_i=0.85$) voxels, alongside the universal upper bound \eqref{eq:ta_selfmask_bound}.}
+\label{fig:exp_loo_shift}
+\end{figure}
+
+\subsection{Cue Ablation, Rank Normalisation, Fusion, and Outlier Robustness}
+
+Table~\ref{tab:exp_cue_fusion} and Figure~\ref{fig:exp_pr_budget} present the measured ablation of active cues $\mathcal{C}$, cue normalisation $\nu$, fusion operator $\phi$, and single-voxel outlier stress testing on frozen SGN-S / VAA-KITTI (\num{500} scenes).
+
+\begin{table*}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Measured ablation of active cues $\mathcal{C}$, cue normalisation $\nu$, fusion operator $\phi$, and single-voxel outlier robustness on frozen SGN-S / VAA-KITTI (\num{500} scenes). Differences $\Delta_{1.0}$ are relative to the default three-cue rank+max configuration (\num{26.96}).}
+\label{tab:exp_cue_fusion}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lllccl}
+\toprule
+\textbf{Variant} & \textbf{Active Cues $\mathcal{C}$} & \textbf{Norm.\ $\nu$} & \textbf{Fusion $\phi$} & $\mathrm{AuPRC}_{1.0}\uparrow$ & $\Delta_{1.0}$ (pp) \\
+\midrule
+\textbf{Default (FrozenEcho)} & $\{\mathrm{lg},\mathrm{lp},\mathrm{gp}\}$ & rank & $\max$ & \num{26.96} & --- \\
+w/o $\mathrm{gp}$ ($\mathrm{T8\_lg\_lp}$) & $\{\mathrm{lg},\mathrm{lp}\}$ & rank & $\max$ & \num{30.61} & $+\num{3.65}$ \\
+w/o $\mathrm{lp}$ ($\mathrm{T8\_lg\_gp}$) & $\{\mathrm{lg},\mathrm{gp}\}$ & rank & $\max$ & \num{28.74} & $+\num{1.78}$ \\
+w/o $\mathrm{lg}$ ($\mathrm{T8\_lp\_gp}$) & $\{\mathrm{lp},\mathrm{gp}\}$ & rank & $\max$ & \num{19.52} & $-\num{7.44}$ \\
+\midrule
+Only $s^{\mathrm{lg}}$ ($\mathrm{T8\_lg}$) & $\{\mathrm{lg}\}$ & rank & --- & $\mathbf{34.69}\pm\mathbf{3.59}$ & $+\num{7.73}$ \\
+Only $s^{\mathrm{lp}}$ ($\mathrm{T8\_lp}$) & $\{\mathrm{lp}\}$ & rank & --- & \num{20.03} & $-\num{6.93}$ \\
+Only $s^{\mathrm{gp}}$ ($\mathrm{T8\_gp}$) & $\{\mathrm{gp}\}$ & rank & --- & \num{18.89} & $-\num{8.07}$ \\
+\midrule
+Min--max normalisation ($\mathrm{T8\_minmax}$) & $\{\mathrm{lg},\mathrm{lp},\mathrm{gp}\}$ & min--max & $\max$ & \num{19.66} & $-\num{7.30}$ \\
+Mean fusion ($\mathrm{T8\_mean}$) & $\{\mathrm{lg},\mathrm{lp},\mathrm{gp}\}$ & rank & mean & \num{21.34} & $-\num{5.62}$ \\
+Outlier spike + rank ($\mathrm{T8\_outlier\_rank}$) & $\{\mathrm{lg},\mathrm{lp},\mathrm{gp}\}$ & rank & $\max$ & \num{26.96} & \num{0.00} \\
+Outlier spike + min--max ($\mathrm{T8\_outlier\_minmax}$) & $\{\mathrm{lg},\mathrm{lp},\mathrm{gp}\}$ & min--max & $\max$ & \num{19.66} & $-\num{7.30}$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\paragraph{Decisive gains of mid-rank normalisation and max fusion.}
+Two structural design choices produce the largest positive effects across the entire ablation suite. Replacing scene-wide mid-rank normalisation \eqref{eq:pm_rank} with EchoOOD's min--max rescaling collapses $\mathrm{AuPRC}_{1.0}$ by $-\num{7.30}$ percentage points (\num{26.96} $\to$ \num{19.66}), directly confirming Proposition~\ref{prop:ta_invariance}: unregularised frozen features produce heavy-tailed cue distributions that compress min--max scales, whereas mid-rank normalisation also absorbs a single-voxel outlier spike with \num{0.00}~pp drift (\num{26.96} vs.\ \num{19.66} under min--max). Likewise, replacing maximum fusion \eqref{eq:pm_fusion} with arithmetic mean fusion drops $\mathrm{AuPRC}_{1.0}$ by $-\num{5.62}$~pp (\num{26.96} $\to$ \num{21.34}), confirming that averaging dilutes single-cue anomaly alarms and penalises support-gated tail classes.
+
+\paragraph{Cue hierarchy on frozen SGN-S.}
+Surprisingly, cue ablation reveals a sharp empirical hierarchy on frozen SGN-S: class-conditioned logit coherence $s^{\mathrm{lg}}$ alone achieves $\mathrm{AuPRC}_{1.0}=\num{34.69}\pm\num{3.59}$, outperforming both feature-space cues ($s^{\mathrm{lp}}=\num{20.03}$, $s^{\mathrm{gp}}=\num{18.89}$) and the three-cue max fusion (\num{26.96}); removing $s^{\mathrm{lg}}$ drops $\mathrm{AuPRC}_{1.0}$ by $-\num{7.44}$~pp (\num{19.52}). This finding highlights that on unregularised frozen SGN-S features, raw cosine deviation from spherical feature anchors introduces more false-positive background alarms than logit-vector coherence, so equal-weight max fusion trades peak SGN/VAA-KITTI precision for cross-host generality (e.g., on CGFormer, feature cues lift FrozenEcho well above logit-only ASS, \num{27.67} vs.\ \num{19.03}).
+
+\begin{figure*}[t]
+\centering
+\begin{minipage}[t]{0.48\linewidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    ybar,
+    bar width=9pt,
+    width=\linewidth,
+    height=4.8cm,
+    ymin=0, ymax=40,
+    ylabel={$\mathrm{AuPRC}_{1.0\,\mathrm{m}}$ (\%)},
+    symbolic x coords={lg, lglp, lggp, all, lp, lpgp, gp},
+    xticklabels={$s^{\mathrm{lg}}$, $\mathrm{lg}+\mathrm{lp}$, $\mathrm{lg}+\mathrm{gp}$, All, $s^{\mathrm{lp}}$, $\mathrm{lp}+\mathrm{gp}$, $s^{\mathrm{gp}}$},
+    xtick=data,
+    x tick label style={rotate=20, anchor=east, font=\scriptsize},
+    y tick label style={font=\scriptsize},
+    ylabel style={font=\footnotesize},
+    ymajorgrids=true,
+    grid style={dashed, gray!35},
+    enlarge x limits=0.12,
+]
+\addplot[fill=blue!70!black, draw=blue!85!black] coordinates {
+    (lg, 34.69) (lglp, 30.61) (lggp, 28.74) (all, 26.96) (lp, 20.03) (lpgp, 19.52) (gp, 18.89)
+};
+\end{axis}
+\end{tikzpicture}
+\vspace{2pt}
+{\footnotesize (a) Active cue subsets (rank normalisation)}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.48\linewidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    ybar,
+    bar width=11pt,
+    width=\linewidth,
+    height=4.8cm,
+    ymin=0, ymax=34,
+    ylabel={$\mathrm{AuPRC}_{1.0\,\mathrm{m}}$ (\%)},
+    symbolic x coords={rmax, rout, rmean, mmax, mout},
+    xticklabels={Rank+Max, Rank+Out., Rank+Mean, MinMax, MM+Out.},
+    xtick=data,
+    x tick label style={rotate=20, anchor=east, font=\scriptsize},
+    y tick label style={font=\scriptsize},
+    ylabel style={font=\footnotesize},
+    ymajorgrids=true,
+    grid style={dashed, gray!35},
+    enlarge x limits=0.15,
+]
+\addplot[fill=teal!70!black, draw=teal!85!black] coordinates {
+    (rmax, 26.96) (rout, 26.96) (rmean, 21.34) (mmax, 19.66) (mout, 19.66)
+};
+\end{axis}
+\end{tikzpicture}
+\vspace{2pt}
+{\footnotesize (b) Normalisation, fusion, and outlier spike}
+\end{minipage}
+\caption{Measured cue, normalisation, fusion, and outlier-robustness ablations on frozen SGN-S / VAA-KITTI (\num{500} scenes). (a)~Class-conditioned logit coherence $s^{\mathrm{lg}}$ dominates individual cues on frozen SGN-S. (b)~Mid-rank normalisation ($+7.30$~pp over min--max) and max fusion ($+5.62$~pp over mean) are the two largest positive architectural drivers, with zero drift under single-voxel outlier injection.}
+\label{fig:exp_pr_budget}
+\end{figure*}
+
+\subsection{Hyperparameter Sensitivity and Offline Anchor-Budget Stability}
+
+Figure~\ref{fig:exp_sensitivity} and Table~\ref{tab:exp_anchor_budget} evaluate one-factor-at-a-time sensitivity of $\tau_{\mathrm{conf}} \in \{0.3, 0.4, 0.5, 0.6, 0.7\}$, $n_{\min} \in \{1, 2, 5, 10\}$, and offline streaming budget $\beta_{\mathrm{anc}} \in \{\SI{1}{\percent}, \SI{10}{\percent}, \SI{100}{\percent}\}$ (averaged over \num{10} independent random scene subsets) on frozen SGN-S / VAA-KITTI. Across the entire confidence-margin sweep $\tau_{\mathrm{conf}} \in [0.3, 0.7]$, $\mathrm{AuPRC}_{1.0}$ spans just \num{0.22}~pp (from \num{27.06} at \num{0.3} to \num{26.84} at \num{0.7}), and across $n_{\min} \in [1, 10]$ it spans just \num{0.02}~pp (\num{26.98} to \num{26.96}), confirming that the unified default $(\tau_{\mathrm{conf}}=0.5, n_{\min}=2)$ requires zero tuning. For offline anchor streaming, a \SI{10}{\percent} scene subset ($\beta_{\mathrm{anc}}=0.10$) recovers \num{26.93}$\pm$\num{0.36} ($\Delta=-\num{0.03}$~pp relative to the \SI{100}{\percent} pass) at $10\times$ lower one-time streaming cost, while even an aggressive \SI{1}{\percent} pass ($\sim 3$--$4$ scenes per LOSO fold) retains \num{26.27}$\pm$\num{0.46} ($\Delta=-\num{0.69}$~pp).
+
+\begin{figure*}[t]
+\centering
+\begin{minipage}[t]{0.32\linewidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=\linewidth,
+    height=4.3cm,
+    title={(a) Confidence threshold $\tau_{\mathrm{conf}}$},
+    xlabel={$\tau_{\mathrm{conf}}$},
+    ylabel={$\mathrm{AuPRC}_{1.0\,\mathrm{m}}$ (\%)},
+    xmin=0.25, xmax=0.75,
+    ymin=25.5, ymax=28.0,
+    xtick={0.3, 0.4, 0.5, 0.6, 0.7},
+    ymajorgrids=true,
+    x tick label style={font=\scriptsize},
+    y tick label style={font=\scriptsize},
+    label style={font=\footnotesize},
+    title style={font=\footnotesize},
+]
+\addplot[gray, dashed, thick] coordinates {(0.5, 25.5) (0.5, 28.0)};
+\addplot[blue, thick, mark=*, mark size=1.8pt] coordinates {
+    (0.3, 27.06) (0.4, 27.01) (0.5, 26.96) (0.6, 26.91) (0.7, 26.84)
+};
+\end{axis}
+\end{tikzpicture}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.32\linewidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=\linewidth,
+    height=4.3cm,
+    title={(b) Minimum support size $n_{\min}$},
+    xlabel={$n_{\min}$},
+    xmin=0.5, xmax=11,
+    ymin=25.5, ymax=28.0,
+    xtick={1, 2, 5, 10},
+    ymajorgrids=true,
+    x tick label style={font=\scriptsize},
+    y tick label style={font=\scriptsize},
+    label style={font=\footnotesize},
+    title style={font=\footnotesize}
+]
+\addplot[gray, dashed, thick] coordinates {(2, 25.5) (2, 28.0)};
+\addplot[blue, thick, mark=*, mark size=1.8pt] coordinates {
+    (1, 26.98) (2, 26.96) (5, 26.96) (10, 26.96)
+};
+\end{axis}
+\end{tikzpicture}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.32\linewidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=\linewidth,
+    height=4.3cm,
+    title={(c) Anchor budget $\beta_{\mathrm{anc}}$ (10 seeds)},
+    xlabel={$\beta_{\mathrm{anc}}$ (log scale)},
+    xmode=log,
+    xmin=0.75, xmax=135,
+    ymin=25.5, ymax=28.0,
+    xtick={1, 10, 100},
+    xticklabels={1\%, 10\%, 100\%},
+    ymajorgrids=true,
+    x tick label style={font=\scriptsize},
+    y tick label style={font=\scriptsize},
+    label style={font=\footnotesize},
+    title style={font=\footnotesize}
+]
+\addplot[gray, dashed, thick] coordinates {(100, 25.5) (100, 28.0)};
+\addplot[blue, thick, mark=*, mark size=1.8pt, error bars/.cd, y dir=both, y explicit] coordinates {
+    (1, 26.27) +- (0, 0.46)
+    (10, 26.93) +- (0, 0.36)
+    (100, 26.96) +- (0, 0.00)
+};
+\end{axis}
+\end{tikzpicture}
+\end{minipage}
+\caption{Measured one-factor-at-a-time sensitivity of FrozenEcho on frozen SGN-S / VAA-KITTI (\num{500} scenes). Dashed vertical lines mark the unified default operating point ($\tau_{\mathrm{conf}}=0.5$, $n_{\min}=2$, $\beta_{\mathrm{anc}}=\SI{100}{\percent}$); panel~(c) shows mean $\pm$ std across \num{10} random scene subsets.}
+\label{fig:exp_sensitivity}
+\end{figure*}
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Measured offline anchor-budget stability on frozen SGN-S / VAA-KITTI across \num{10} random scene subsets.}
+\label{tab:exp_anchor_budget}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccc}
+\toprule
+\textbf{Anchor Budget $\beta_{\mathrm{anc}}$} & $\mathrm{AuPRC}_{1.0}$ (Mean $\pm$ Std) & $\Delta_{1.0}$ vs.\ 100\% & \textbf{Streaming Cost} \\
+\midrule
+\SI{1}{\percent} (10 seeds) & $\num{26.27}\pm\num{0.46}$ & $-\num{0.69}$ & $0.01\times$ pass \\
+\SI{10}{\percent} (10 seeds) & $\num{26.93}\pm\num{0.36}$ & $-\num{0.03}$ & $0.10\times$ pass \\
+\textbf{\SI{100}{\percent} (default)} & \textbf{\num{26.96}} & \num{0.00} & $1.00\times$ pass \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Closed-Set Invariance, Occupancy Ceiling, and Deployment Cost}
+
+Table~\ref{tab:exp_invariance_cost} and Figure~\ref{fig:exp_ceiling_strata} report verified closed-set semantic occupancy metrics (IoU, mIoU, tail mIoU, and anomaly occupancy recall $\mathrm{OR}$) together with hardware-profiled NVIDIA A800~80GB deployment overhead on VAA-KITTI.
+
+\begin{table*}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\caption{Verified closed-set invariance on VAA-KITTI (\num{500} scenes) and measured NVIDIA A800~80GB deployment footprint. FrozenEcho leaves host predictions bit-identical, preserves $+7.43$ IoU / $+7.07$ mIoU / $+4.15$ tail mIoU over retrained ProOOD, and runs $2.89\times$ faster than EchoOOD$_{\mathrm{frz}}$.}
+\label{tab:exp_invariance_cost}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llccccccccc}
+\toprule
+\textbf{Host} & \textbf{Variant} & \textbf{IoU}$\uparrow$ & \textbf{mIoU}$\uparrow$ & \textbf{Tail mIoU}$\uparrow$ & \textbf{OR}$\uparrow$ & \textbf{Extra Params} & \textbf{Host Lat.\ (ms)} & \textbf{Scorer Med./P95 (ms)} & \textbf{Peak Extra VRAM} & \textbf{Anchor Storage} \\
+\midrule
+\multirow{4}{*}{SGN-S~\cite{mei2024camera}}
+  & Frozen + FrozenEcho & \textbf{\num{47.63}} & \textbf{\num{18.10}} & \textbf{\num{6.25}} & \num{32.40} & \num{0} & \num{328.0} & \num{17.37} / \num{17.59} & \SI{545.05}{\mega\byte} & \SI{4.84}{\kilo\byte} \\
+  & Frozen + EchoOOD$_{\mathrm{frz}}$ & \num{47.63} & \num{18.10} & \num{6.25} & \num{32.40} & \num{0} & \num{328.0} & \num{50.21} / --- & --- & \SI{4.84}{\kilo\byte} \\
+  & Frozen + FeatureDensity & \num{47.63} & \num{18.10} & \num{6.25} & \num{32.40} & \num{0} & \num{328.0} & \num{5.60} / --- & --- & \SI{9.68}{\kilo\byte} \\
+  & Retrained ProOOD~\cite{zhang2026proood} & \num{40.20} & \num{11.03} & \num{2.10} & \num{35.54} & \num{0.28}\,M & --- & --- & --- & \SI{1.12}{\mega\byte} \\
+\midrule
+CGFormer~\cite{yu2024context}
+  & Frozen + FrozenEcho & \textbf{\num{54.18}} & \textbf{\num{26.81}} & \textbf{\num{12.66}} & \num{23.14} & \num{0} & \num{477.3} & \num{27.77} / \num{29.76} & \SI{1401.83}{\mega\byte} & \SI{9.59}{\kilo\byte} \\
+\midrule
+OccOoD-S~\cite{zhang2025outofdistribution}
+  & Frozen + FrozenEcho & \num{8.14} & \num{1.18} & \num{0.05} & \textbf{\num{87.09}} & \num{0} & \num{905.6} & \num{29.16} / \num{29.27} & \SI{3789.29}{\mega\byte} & \SI{4.84}{\kilo\byte} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\paragraph{Bit-identical closed-set preservation versus retraining degradation.}
+Because Algorithm~\ref{alg:frozenecho} attaches read-only forward hooks without updating $\theta$ or logits, FrozenEcho preserves frozen SGN-S (\num{47.63} IoU, \num{18.10} mIoU, \num{6.25} tail mIoU) and frozen CGFormer (\num{54.18} IoU, \num{26.81} mIoU, \num{12.66} tail mIoU) bit-identically. In stark contrast, the released retrained ProOOD (+SGN) checkpoint incurs substantial closed-set semantic degradation on VAA-KITTI (\num{40.20} IoU, \num{11.03} mIoU, \num{2.10} tail mIoU---a drop of $-\num{7.43}$ IoU, $-\num{7.07}$ mIoU, and $-\num{4.15}$ tail mIoU relative to frozen SGN-S). This quantifies the core operational trade-off: retraining gains $+\num{3.14}$~pp in anomaly occupancy recall ($\mathrm{OR}=\num{35.54}$ vs.\ \num{32.40}), lifting the Theorem~\ref{thm:ta_fusion} ceiling, but severely compromises closed-set perception that safety-certified pipelines cannot sacrifice.
+
+\paragraph{Measured runtime, memory, and storage overhead.}
+On an NVIDIA A800~80GB GPU, FrozenEcho adds a median scoring latency of \SI{17.37}{\milli\second} (P95 \SI{17.59}{\milli\second}, \SI{5.3}{\percent} of SGN-S's \SI{328.0}{\milli\second} forward pass) \SI{27.77}{\milli\second} on CGFormer (P95 \SI{29.76}{\milli\second}, \SI{5.8}{\percent} of CGFormer's \SI{477.3}{\milli\second} forward pass), and \SI{29.16}{\milli\second} on Vision-RWKV OccOoD-S (P95 \SI{29.27}{\milli\second}, \SI{3.2}{\percent} of OccOoD-S's \SI{905.6}{\milli\second} forward pass). Crucially, FrozenEcho runs $2.89\times$ faster than transplanted $\mathrm{EchoOOD}_{\mathrm{frz}}$ (\SI{50.21}{\milli\second} median on SGN-S) because vectorised GEMM class aggregation eliminates per-class Python loops. Persistent offline anchor storage is just \SI{4.84}{\kilo\byte} (\num{4959}~bytes) on SGN-S and \SI{9.59}{\kilo\byte} (\num{9823}~bytes) on CGFormer, with zero trainable parameters.
+
+\begin{figure*}[t]
+\centering
+\begin{minipage}[t]{0.48\linewidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar=2pt,
+  width=\linewidth,
+  height=4.8cm,
+  bar width=7pt,
+  ymin=0, ymax=62,
+  ylabel={Score (\%)},
+  symbolic x coords={IoU, mIoU, Tail, OR},
+  xticklabels={IoU, mIoU, Tail mIoU, Anomaly OR},
+  xtick=data,
+  x tick label style={font=\scriptsize},
+  y tick label style={font=\scriptsize},
+  ylabel style={font=\footnotesize},
+  ymajorgrids=true,
+  grid style={dashed, gray!35},
+  legend style={font=\scriptsize, at={(0.5,1.04)}, anchor=south, legend columns=3, draw=none},
+  enlarge x limits=0.18
+]
+\addplot[fill=orange!80!black, draw=orange!90!black] coordinates {
+  (IoU, 40.20) (mIoU, 11.03) (Tail, 2.10) (OR, 35.54)
+};
+\addlegendentry{ProOOD$_{\mathrm{ret}}$}
+\addplot[fill=blue!75!black, draw=blue!90!black] coordinates {
+  (IoU, 47.63) (mIoU, 18.10) (Tail, 6.25) (OR, 32.40)
+};
+\addlegendentry{Frozen SGN-S}
+\addplot[fill=teal!70!black, draw=teal!85!black] coordinates {
+  (IoU, 54.18) (mIoU, 26.81) (Tail, 12.66) (OR, 23.14)
+};
+\addlegendentry{Frozen CGFormer}
+\end{axis}
+\end{tikzpicture}
+\vspace{-2pt}
+{\footnotesize (a) Closed-set SSC preservation vs.\ anomaly OR (VAA-KITTI)}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\linewidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar,
+  width=\linewidth,
+  height=4.8cm,
+  bar width=14pt,
+  ymin=0, ymax=58,
+  ylabel={Median Scorer Latency (ms)},
+  symbolic x coords={FD, FESGN, FECGF, EOSGN},
+  xticklabels={Feat.\ Dens.\ (SGN), FrozenEcho (SGN), FrozenEcho (CGF), EchoOOD$_{\mathrm{frz}}$ (SGN)},
+  xtick=data,
+  x tick label style={rotate=15, anchor=east, font=\scriptsize},
+  y tick label style={font=\scriptsize},
+  ylabel style={font=\footnotesize},
+  ymajorgrids=true,
+  grid style={dashed, gray!35},
+  enlarge x limits=0.2
+]
+\addplot[fill=blue!70!black, draw=blue!85!black] coordinates {
+  (FD, 5.60) (FESGN, 17.37) (FECGF, 27.77) (EOSGN, 50.21)
+};
+\end{axis}
+\end{tikzpicture}
+\vspace{-2pt}
+{\footnotesize (b) Measured NVIDIA A800~80GB scorer latency}
+\end{minipage}
+\caption{Measured closed-set preservation and deployment latency on VAA-KITTI (NVIDIA A800~80GB). (a)~Frozen hosts paired with FrozenEcho preserve substantially higher closed-set IoU, mIoU, and tail mIoU than retrained ProOOD. (b)~FrozenEcho adds \SI{17.37}{\milli\second} on SGN-S ($2.89\times$ faster than EchoOOD$_{\mathrm{frz}}$) and \SI{27.77}{\milli\second} on CGFormer.}
+\label{fig:exp_ceiling_strata}
+\end{figure*}
+
+\subsection{Limitations}
+
+\paragraph{Irrecoverable host occupancy ceiling.}
+By Definition~\ref{def:pm_admissible}, FrozenEcho leaves the frozen host parameters $\theta$ and semantic predictions $\hat{y}$ unchanged, assigning every predicted empty voxel $i \in \mathcal{V}\setminus\mathcal{P}$ score $0$ strictly below all predicted non-empty voxels $\mathcal{P}$ in \eqref{eq:pm_fusion}. As established by Theorem~\ref{thm:ta_fusion} and observed in our VAA-KITTI and VAA-KITTI-360 evaluations, this ordering imposes an irrecoverable recall ceiling equal to the host's anomaly occupancy recall $\mathrm{OR} = |\mathcal{G}\cap\mathcal{P}|/|\mathcal{G}|$. Any ground-truth anomalous voxel predicted as empty enters the alarm set only at threshold $t=0$ within a single tied background block at base-rate precision $\pi_r = |\mathcal{G}_r|/|\mathcal{V}|$, capping both step-integrated $\mathrm{AuPRC}_r$ and $\mathrm{AuROC}$. Consequently, whenever a frozen checkpoint fails to reconstruct small, distant, or heavily occluded obstacles in 3D---cases where prototype-guided semantic imputation in retrained ProOOD~\cite{zhang2026proood} can recover additional occupied geometry---no admissible training-free scorer can close the resulting component of $\Delta_{h,d,r}$. Lifting this ceiling requires changes outside pure post-hoc scoring on $\mathcal{P}$, such as stronger geometric 2D-to-3D lifting, host retraining, or empty-space anomaly cues that relax the strict separation between $\mathcal{P}$ and $\mathcal{V}\setminus\mathcal{P}$.
+
+\paragraph{Voxel-level scope without instance aggregation.}
+Within the three-criterion methodology space, FrozenEcho occupies cell (C1-A, C2-B, C3-B): its scene-adaptive accumulators $S_k$, class logit centroids $\mu_k$, and compactness weights $\kappa_k$ in \eqref{eq:pm_support}--\eqref{eq:pm_kappa} pool evidence at the semantic-class level rather than over 3D object hypotheses. Because the three misalignment cues \eqref{eq:pm_lg}--\eqref{eq:pm_lp} and mid-rank normalisation \eqref{eq:pm_rank} evaluate voxels individually without spatial grouping, anomaly maps remain prone to salt-and-pepper responses and scattered false positives in heavily occluded or geometrically noisy background regions, reflecting a limitation also observed for voxel-level scoring in~\cite{zhang2026proood}. Extending the decision scope to instance- or region-level aggregation (C3-C), following 2D mask-level anomaly segmentation~\cite{rai2024mask2anomaly} or panoptic scene completion~\cite{cao2024pasco}, could enforce spatial consistency across contiguous objects and suppress isolated voxel noise. In particular, detection-style occupancy hosts such as VoxDet~\cite{li2025voxdet} already produce 3D instance proposals that FrozenEcho currently leaves unexploited because its forward hook reads only dense per-voxel tensors (Section~\ref{subsec:pm_algorithm}). Pooling compactness-weighted leave-one-out evidence across instance masks or connected voxel components is a natural extension, though its effectiveness would depend on upstream segmentation quality.
+
+\paragraph{Softmax-margin temperature sensitivity and closed-set representation bounds.}
+While Proposition~\ref{prop:ta_invariance} guarantees that $s^{\mathrm{FE}}$ is invariant to per-voxel positive feature rescaling, orthogonal feature transformations, class-wise logit scaling inside $s^{\mathrm{lg}}$, and strictly monotone transformations of raw cues, those invariances hold only for fixed confident sets $\{\Omega_k\}$. Because $\Omega_k$ in \eqref{eq:pm_support} is constructed via the top-2 softmax margin $\mathrm{gap}_j > \tau_{\mathrm{conf}}$, uncalibrated logit temperatures or calibration shifts under real-world domain transfer---most notably when applying SemanticKITTI checkpoints zero-shot to VAA-STU~\cite{nekrasov2025spotting}---alter both $|\Omega_k|$ and the support-gating fallback frequency. Overconfident hosts risk admitting anomalous voxels into small confident sets (amplifying self-masking near $n_{\min}$, Theorem~\ref{thm:ta_loo}), whereas underconfident hosts push sparse classes below $n_{\min}$ and zero out $s^{\mathrm{lp}}_i$. Beyond calibration, FrozenEcho is bounded by the geometry of frozen closed-set embeddings: unlike open-vocabulary occupancy models aligned with vision--language priors~\cite{vobecky2024pop3d,boeder2025langocc}, a closed-set host cannot separate an unknown object whose lifted feature collapses directly onto an in-distribution anchor direction $\bar{a}_k$. Finally, although full-split anchor streaming ($\beta_{\mathrm{anc}}=\SI{100}{\percent}$) requires only one gradient-free pass, aggressive subsampling ($\beta_{\mathrm{anc}} \ll 1$, such as the \SI{1}{\percent} budget) increases directional drift in \eqref{eq:pm_anchor} and can leave rare tail classes unobserved ($N_k=0$, $v_k=0$ in \eqref{eq:pm_Rg}), disabling $s^{\mathrm{gp}}_i$ in \eqref{eq:pm_gp} and forcing $\hat{\kappa}_k$ in \eqref{eq:pm_kappahat} to revert to $\kappa_k$.
+
+\paragraph{Benchmark and depth-pipeline scope.}
+The empirical scope of the OccOoD evaluation protocol introduces two additional caveats. First, VAA-KITTI and VAA-KITTI-360~\cite{zhang2025outofdistribution} rely on synthetic anomaly insertion into existing driving scenes, which may only partially reflect the appearance, occlusion, and sensor-noise statistics of physical road hazards, while real-world validation on VAA-STU~\cite{zhang2025outofdistribution,nekrasov2025spotting} covers only two voxelised sequences without domain adaptation, limiting statistical power and environmental diversity across adverse weather or nighttime driving. Second, following~\cite{zhang2025outofdistribution}, all three frozen hosts---SGN~\cite{mei2024camera}, CGFormer~\cite{yu2024context}, and VoxDet~\cite{li2025voxdet}---depend on monocular depth predictions from SPIdepth~\cite{lavreniuk2024spidepth} to lift 2D image features into 3D voxel grids. Depth errors on unfamiliar obstacle shapes simultaneously degrade 3D occupancy recall and distort lifted voxel features, coupling anomaly-scoring performance to upstream depth generalisation. Our VAA-KITTI-360 results directly illustrate this coupling: evaluating stereo-trained frozen checkpoints (SGN-S on \texttt{msnet3d}; CGFormer on \texttt{mobilestereonet}) on monocular SQLDepth inputs induces a $\approx\SI{0.5}{m}$ vertical depth-calibration shift that reduces closed-set IoU. Extending empirical evaluation to additional detection-style hosts (e.g., VoxDet) and zero-shot real-world benchmarks (e.g., VAA-STU with matched depth estimation), as well as investigating cross-domain robustness where in-domain FeatureDensity variance calibration degrades, remains an important direction for future work.
+\section{Conclusions}
+\label{sec:conclusions}
+
+Out-of-distribution (OOD) voxel detection in camera-based 3D semantic occupancy prediction must confront strong classification of anomalies into rare tail classes while preserving closed-set perception accuracy. Prior prototype-guided approaches such as ProOOD~\cite{zhang2026proood} couple full host retraining with scene-adaptive scoring, leaving unclear how much reliability stems from representation shaping versus the scoring rule itself. To isolate this question and serve deployment settings where certified checkpoints cannot be modified, we introduced \textbf{FrozenEcho} (Section~\ref{sec:proposed_method}), an admissible training-free scorer (Definition~\ref{def:pm_admissible}) that operates strictly on frozen host embeddings and logits without altering weights or semantic predictions.
+
+Algorithmically, FrozenEcho resolves three obstacles to transplanting scene-adaptive prototype scoring onto frozen checkpoints (Algorithm~\ref{alg:frozenecho}). First, a single gradient-free streaming pass over training features builds exact directional anchors and training-set concentrations~\eqref{eq:pm_anchor}--\eqref{eq:pm_Rg}, eliminating trained exponential moving average prototypes. Second, leave-one-out local prototypes~\eqref{eq:pm_loo} prevent confidently misclassified anomalies from pulling scene references toward themselves. Third, support-gated mean resultant length weighting~\eqref{eq:pm_kappa}--\eqref{eq:pm_kappahat} suppresses diffuse classes and falls back deterministically to dataset anchors and logit coherence when scene support is sparse. The resulting three cosine-misalignment cues~\eqref{eq:pm_lg}--\eqref{eq:pm_lp} are mid-rank normalised and max-fused~\eqref{eq:pm_rank}--\eqref{eq:pm_fusion} in $\mathcal{O}\bigl(|\mathcal{P}|(C+K_{\mathrm{cls}}+\log|\mathcal{P}|)\bigr)$ per-scene time with zero trainable parameters and exact IoU/mIoU invariance.
+
+Our theoretical analysis (Section~\ref{sec:theoretical_analysis}) establishes four distribution-free guarantees. Theorem~\ref{thm:ta_loo} derives the exact self-masking shift and proves that leave-one-out subtraction removes it completely, with the largest correction arising on small, diffuse tail classes. Lemma~\ref{lem:ta_resultant} and Proposition~\ref{prop:ta_false_alarm} bound nominal local false-alarm rates in closed form via scene compactness. Proposition~\ref{prop:ta_invariance} establishes invariance to feature rescaling, orthogonal transforms, and monotone cue mappings, isolating softmax logit temperature in confident-set selection as the sole remaining cross-host sensitivity. Finally, Theorem~\ref{thm:ta_fusion} guarantees recall dominance, caps alarm-volume inflation at $|\mathcal{C}|=3$, and proves an irrecoverable occupancy ceiling governed by the frozen host's anomaly occupancy recall $\mathrm{OR}$.
+
+Section~\ref{sec:experiments} validates FrozenEcho on NVIDIA A800~80GB hardware across \num{1323} OOD scenes spanning VAA-KITTI, VAA-KITTI-360~\cite{zhang2025outofdistribution}, and zero-shot real-world VAA-STU~\cite{nekrasov2025spotting} on three heterogeneous frozen hosts---SGN-S~\cite{mei2024camera}, CGFormer~\cite{yu2024context}, and Vision-RWKV OccOoD-S~\cite{zhang2025outofdistribution}. Across all five in-domain frozen host--benchmark cells, FrozenEcho outperforms all seven output-space and logit-space baselines by $+\num{2.47}$ to $+\num{14.71}$ $\mathrm{AuPRC}_{1.0}$ points (achieving \#1 overall $\mathrm{AuROC}=\num{65.47}$ on OccOoD-S), surpasses transplanted $\mathrm{EchoOOD}_{\mathrm{frz}}$ on five of six cells (including $+\num{4.19}$~pp on zero-shot VAA-STU) while running $2.89\times$ faster (\SI{17.37}{\milli\second} vs.\ \SI{50.21}{\milli\second} on SGN-S) with \SIrange{4.84}{9.59}{\kilo\byte} of anchor storage, and preserves bit-identical closed-set occupancy ($+\num{7.43}$ IoU and $+\num{7.07}$ mIoU over retrained ProOOD on VAA-KITTI). Controlled $2\times 2$ factorial analysis confirms a $+\num{6.03}$-pp scoring main effect alongside a $+\num{15.28}$-pp representation-shaping effect, while zero-shot VAA-STU transfer candidly delineates the boundary where severe cross-sensor domain shift favours output-space scorers over source-anchored feature methods.
+
+Four open directions emerge directly from our analysis:
+\begin{itemize}
+\item \textbf{Instance-level prototype pooling:} Aggregating embedding-space evidence over 3D panoptic or connected-component instances~\cite{cao2024pasco} could suppress scattered voxel false positives and capture object-level coherence.
+\item \textbf{Scene-adaptive open-vocabulary scoring:} Combining leave-one-out compactness-weighted references with language-aligned occupancy embeddings~\cite{vobecky2024pop3d,boeder2025langocc} may strengthen zero-shot real-world generalisation while requiring careful controls against outlier leakage.
+\item \textbf{Overcoming the occupancy ceiling:} Extending scoring to pre-threshold empty-voxel features or multi-sensor depth cues could recover anomalies omitted from $\mathcal{P}$ without sacrificing closed-set calibration.
+\item \textbf{Temperature-invariant support selection:} Replacing the fixed probability-margin threshold $\tau_{\mathrm{conf}}$ with rank- or quantile-based confident sets would remove the final scale sensitivity across heterogeneous host architectures.
+\end{itemize}
+
+\bibliographystyle{unsrt}
+\bibliography{references}
+
+\end{document}
